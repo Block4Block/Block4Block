@@ -200,13 +200,18 @@ bot.once("spawn", async () => {
   }
 
   if (v263) {
-    // Free in Claims: the concrete slabs and stairs, like concrete, and the shelf mushroom (SQ70).
-    for (const [i, name] of ["white_concrete_slab", "shelf_mushroom"].entries()) {
+    // Free in Claims: the shelf mushroom (SQ70), and since 4.16 the raw ore blocks and resin (SQ74-SQ77).
+    for (const [i, name] of ["shelf_mushroom", "raw_copper_block", "raw_iron_block", "raw_gold_block", "resin_block"].entries()) {
       run(`give VetBot ${name} 2`); await sleep(1200);
       const r = await breakNew(name, spot);
       check(`${name} inside your own claim: free, and it drops itself`, r.left === "air" && count(name) === 2 && r.dropped, r.left + "; in inventory: " + count(name) + "; dropped: " + r.dropped);
       run(`clear VetBot ${name}`); await sleep(800);
     }
+    // Not Free in Claims since 4.16 (SQ78): the concrete slabs and stairs cost one and drop nothing in your claim too.
+    run("give VetBot white_concrete_slab 2"); await sleep(1200);
+    const c = await breakNew("white_concrete_slab", spot);
+    check("white_concrete_slab inside your own claim: costs one and drops nothing", c.left === "air" && count("white_concrete_slab") === 1 && !c.dropped, c.left + "; in inventory: " + count("white_concrete_slab") + "; dropped: " + c.dropped);
+    run("clear VetBot white_concrete_slab"); await sleep(800);
   }
 
   console.log(pass + " of " + total + " checks passed.");
