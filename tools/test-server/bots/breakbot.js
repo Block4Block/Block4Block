@@ -200,8 +200,10 @@ bot.once("spawn", async () => {
   }
 
   if (v263) {
-    // Free in Claims: the shelf mushroom (SQ70), and since 4.16 the raw ore blocks and resin (SQ74-SQ77).
-    for (const [i, name] of ["shelf_mushroom", "raw_copper_block", "raw_iron_block", "raw_gold_block", "resin_block"].entries()) {
+    // Free in Claims: the shelf mushroom (SQ70), since 4.16 the raw ore blocks and resin (SQ74-SQ77), and since 4.17
+    // the plain and exposed lightning rods, which a typo had left out (SQ82).
+    for (const [i, name] of ["shelf_mushroom", "raw_copper_block", "raw_iron_block", "raw_gold_block", "resin_block",
+                             "lightning_rod", "exposed_lightning_rod"].entries()) {
       run(`give VetBot ${name} 2`); await sleep(1200);
       const r = await breakNew(name, spot);
       check(`${name} inside your own claim: free, and it drops itself`, r.left === "air" && count(name) === 2 && r.dropped, r.left + "; in inventory: " + count(name) + "; dropped: " + r.dropped);
