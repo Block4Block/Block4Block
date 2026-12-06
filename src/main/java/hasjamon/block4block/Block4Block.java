@@ -1,6 +1,5 @@
 package hasjamon.block4block;
 
-import com.comphenix.protocol.utility.MinecraftReflection;
 import hasjamon.block4block.command.*;
 import hasjamon.block4block.files.ConfigManager;
 import hasjamon.block4block.listener.*;
@@ -25,6 +24,7 @@ public class Block4Block extends JavaPlugin {
     private static Block4Block instance;
     private ClaimVisual claimVisual;
     public hasjamon.block4block.quest.QuestManager quests;
+    public hasjamon.block4block.supporter.SupporterPerks supporters;
     public hasjamon.block4block.spawn.DynamicSpawn dynamicSpawn;
 
     // --- Field for the single ClaimContestCommand instance ---
@@ -60,6 +60,15 @@ public class Block4Block extends JavaPlugin {
             pluginManager.registerEvents(dynamicSpawn, this);
             if (getCommand("b4bspawn") != null) getCommand("b4bspawn").setExecutor(new hasjamon.block4block.spawn.SpawnCommand(dynamicSpawn));
         }
+        supporters = new hasjamon.block4block.supporter.SupporterPerks(this);
+        pluginManager.registerEvents(supporters, this);
+        if (getCommand("b4bsupporter") != null) {
+            hasjamon.block4block.supporter.SupporterCommand supporterCmd = new hasjamon.block4block.supporter.SupporterCommand(supporters);
+            getCommand("b4bsupporter").setExecutor(supporterCmd);
+            getCommand("b4bsupporter").setTabCompleter(supporterCmd);
+        }
+        hasjamon.block4block.requests.RequestReporter requestReporter = hasjamon.block4block.requests.RequestReporter.create(this);
+        if (requestReporter != null) pluginManager.registerEvents(requestReporter, this);
         setCommandExecutors(); // Registers all the commands
 
         // Register ClaimVisualCommand
@@ -92,8 +101,9 @@ public class Block4Block extends JavaPlugin {
 
     private void checkReflectionAvailability() {
         try {
-            MinecraftReflection.getCraftPlayerClass().getDeclaredMethod("getProfile");
-        } catch (NoClassDefFoundError | NoSuchMethodException e) {
+            // The server's own player class (CraftPlayer); ProtocolLib is no longer needed to find it.
+            Class.forName(getServer().getClass().getPackageName() + ".entity.CraftPlayer").getDeclaredMethod("getProfile");
+        } catch (ClassNotFoundException | NoSuchMethodException e) {
             utils.canUseReflection = false;
             getServer().getConsoleSender().sendMessage(
                     ChatColor.YELLOW + "Reflection is unavailable; some features have been disabled.");
@@ -141,12 +151,8 @@ public class Block4Block extends JavaPlugin {
         pluginManager.registerEvents(new BlockBreak(this), this);
         pluginManager.registerEvents(new LecternBreak(this), this);
         pluginManager.registerEvents(new EntityDeath(), this);
-        // Register BookReadLectern only if ProtocolLib is enabled
-        if (Bukkit.getPluginManager().isPluginEnabled("ProtocolLib")) {
-            pluginManager.registerEvents(new BookReadLectern(this), this);
-        } else {
-            this.getLogger().info("ProtocolLib not found - skipping BookReadLectern.");
-        }
+        // Master Book copies on lecterns; needs no ProtocolLib since 4.11.
+        pluginManager.registerEvents(new BookReadLectern(this), this);
         pluginManager.registerEvents(new BookEdit(this), this);
         pluginManager.registerEvents(new BlockPlace(this), this);
         if (this.getConfig().getBoolean("balance-lavacasting"))

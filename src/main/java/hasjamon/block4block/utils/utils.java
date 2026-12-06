@@ -1,7 +1,7 @@
 package hasjamon.block4block.utils;
 
-import com.comphenix.protocol.utility.MinecraftReflection;
-import com.mojang.authlib.GameProfile;
+import com.destroystokyo.paper.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import com.mojang.authlib.properties.Property;
 import hasjamon.block4block.Block4Block;
 import hasjamon.block4block.events.B4BlockBreakEvent;
@@ -52,6 +52,8 @@ public class utils {
     public static final Map<Player, BossBar> bossBars = new HashMap<>();
     /** Set by the quest module: the claim boss bar stays hidden until the claim questline is complete. */
     public static java.util.function.Predicate<Player> claimBarHidden = p -> false;
+    /** Set by the quest module: called when the claim bar appears, so the quest bar can move back underneath it. */
+    public static java.util.function.Consumer<Player> claimBarShown = p -> { };
     public static final Map<Location, Long> claimInvulnerabilityStartTick = new HashMap<>();
     public static final Set<String> knownPlayers = new HashSet<>();
     public static final Set<Material> nonProtectiveBlockTypes = new HashSet<>();
@@ -866,19 +868,16 @@ public class utils {
         updateBossBar(disguiser, claimID);
     }
 
-    public static Collection<Property> getTextures(OfflinePlayer p) {
-        if (canUseReflection) {
-            try {
-                Method getProfile = MinecraftReflection.getCraftPlayerClass().getDeclaredMethod("getProfile");
-                GameProfile gp = (GameProfile) getProfile.invoke(p);
+    // Skins are read and written through Paper's player profile, not the server's internal GameProfile:
+    // Recent Paper builds (1.21.10 build 130, 1.21.11) ship a read-only GameProfile with no getProperties().
+    public static Collection<Property> getTextures(Player p) {
+        Collection<Property> textures = new ArrayList<>();
 
-                return gp.getProperties().get("textures");
-            } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
-                e.printStackTrace();
-            }
-        }
+        for (ProfileProperty prop : p.getPlayerProfile().getProperties())
+            if (prop.getName().equals("textures"))
+                textures.add(new Property(prop.getName(), prop.getValue(), prop.getSignature()));
 
-        return null;
+        return textures;
     }
 
     public static Collection<Property> getCachedTextures(OfflinePlayer p) {
@@ -894,17 +893,13 @@ public class utils {
     }
 
     public static void setTextures(Player p, Collection<Property> textures) {
-        if (canUseReflection) {
-            try {
-                Method getProfile = MinecraftReflection.getCraftPlayerClass().getDeclaredMethod("getProfile");
-                GameProfile gp = (GameProfile) getProfile.invoke(p);
+        PlayerProfile profile = p.getPlayerProfile();
 
-                gp.getProperties().removeAll("textures");
-                gp.getProperties().putAll("textures", textures);
-            } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
-                e.printStackTrace();
-            }
-        }
+        profile.removeProperty("textures");
+        for (Property prop : textures)
+            profile.setProperty(new ProfileProperty(prop.name(), prop.value(), prop.signature()));
+
+        p.setPlayerProfile(profile);
     }
 
     public static void updateTexturesForOthers(Player disguiser) {
@@ -925,7 +920,7 @@ public class utils {
 
         if (canUseReflection) {
             try {
-                Method refreshPlayerMethod = MinecraftReflection.getCraftPlayerClass().getDeclaredMethod("refreshPlayer");
+                Method refreshPlayerMethod = disguiser.getClass().getDeclaredMethod("refreshPlayer");
 
                 refreshPlayerMethod.setAccessible(true);
                 refreshPlayerMethod.invoke(disguiser);
@@ -1081,11 +1076,17 @@ public class utils {
 
         // --- 2) Build per‑chunk color map for all current chunks ---
         Map<String, Byte> chunkColor = new HashMap<>();
+        // A Supporter's own claims are drawn in the colour they chose, on the maps they made (cosmetic only).
+        Byte supporterColor = plugin.supporters != null ? plugin.supporters.claimColor(p.getUniqueId()) : null;
         for (String chunkID : claimsNow.keySet()) {
             Coords2D c = claimsNow.get(chunkID);
             // determine color
             String claimID = getClaimID(chunkID);
             boolean member = isMemberOfClaim(getMembers(claimID), p);
+            if (member && supporterColor != null) {
+                chunkColor.put(chunkID, supporterColor);
+                continue;
+            }
             String cfg = member ? "my-claims" : "others-claims";
             int r = plugin.getConfig().getInt("claim-map-colors." + cfg + ".r");
             int g = plugin.getConfig().getInt("claim-map-colors." + cfg + ".g");
@@ -1258,6 +1259,7 @@ public class utils {
         // Check if the player has a boss bar, if not, add it
         if (!bossBars.containsKey(p)) {
             addBossBar(p);
+            claimBarShown.accept(p);
         }
 
         // Use Bukkit scheduler to delay the update by a small number of ticks (e.g., 20 ticks = 1 second)
@@ -1265,9 +1267,16 @@ public class utils {
             @Override
             public void run() {
                 BossBar bossBar = bossBars.get(p);
-                bossBar.setVisible(!claimBarHidden.test(p));
+                if (bossBar == null) return;
                 FileConfiguration claimData = plugin.cfg.getClaimData();
                 boolean isClaimed = claimData.contains(currentClaimID);
+                // Before the claim questline is done the bar only shows on claimed land, so players can tell they're in
+                // someone's claim; afterwards it shows everywhere.
+                boolean wasVisible = bossBar.isVisible();
+                bossBar.setVisible(isClaimed || !claimBarHidden.test(p));
+                // Showing the bar again puts it at the bottom; the quest bar moves back underneath so the claim bar
+                // stays on top.
+                if (bossBar.isVisible() && !wasVisible) claimBarShown.accept(p);
 
                 // If the claim is not claimed
                 if (!isClaimed) {
