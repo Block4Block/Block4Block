@@ -144,11 +144,30 @@ bot.once("spawn", async () => {
   // The 26.3 checks all use one spot two blocks away: farther ones, past other test blocks, were ignored by 26.3.
   const spot = p.offset(1, 0, -2);
   if (v263) {
-    // Exempt, like pale oak's logs and leaves, the other saplings and beds: free to break with none in the hotbar.
+    // Exempt, like pale oak's logs and leaves and the other saplings: free to break with none in the hotbar.
     for (const [i, name] of ["poplar_log", "red_poplar_leaves", "poplar_sapling", "straw_bed"].entries()) {
       run(`clear VetBot ${name}`); await sleep(600);
       const r = await breakNew(name, spot);
       check(`${name} outside a claim: free to break`, r.left === "air", r.left + "; " + bar.join(" | "));
+      // Since 4.18 the straw bed is free to break and drops nothing (the owner, 10 December).
+      if (name === "straw_bed") check("straw_bed: drops nothing", !r.dropped && count("straw_bed") === 0, "dropped: " + r.dropped + "; in inventory: " + count("straw_bed"));
+    }
+    // Sleeping in a straw bed leaves it standing: the datapack turns off 26.3's destroy_on_leave (the owner, 10 December).
+    {
+      const foot = p.offset(-1, 0, 3), head = foot.offset(0, 0, -1);   // within reach of the bed
+      run("difficulty peaceful"); run("kill @e[type=!player]");
+      run(`setblock ${foot.x} ${foot.y} ${foot.z} straw_bed[part=foot,facing=north]`);
+      run(`setblock ${head.x} ${head.y} ${head.z} straw_bed[part=head,facing=north]`);
+      run("time set 13000"); await sleep(1500);
+      // A right-click, as mineflayer's bot.sleep doesn't know the straw bed is a bed. The bot alone sleeping skips the
+      // night, and it gets up when morning comes: then vanilla 26.3 would take the bed away.
+      try { await bot.activateBlock(bot.blockAt(foot)); } catch (e) { console.log("sleep: " + e.message); }
+      let morning = false;
+      for (let i = 0; i < 30 && !morning; i++) { await sleep(1000); morning = bot.time.timeOfDay < 12000; }
+      await sleep(1500);
+      const stands = await serverHas(`execute if block ${foot.x} ${foot.y} ${foot.z} minecraft:straw_bed if block ${head.x} ${head.y} ${head.z} minecraft:straw_bed`);
+      check("straw_bed: still there after a night's sleep", morning && stands, "slept through the night: " + morning + "; bed stands: " + stands);
+      run("time set 1000"); run("difficulty easy"); await sleep(600);
     }
     // What they dropped would fill the hotbar, which the next checks pay from.
     for (const drop of ["poplar_log", "poplar_sapling", "straw_bed", "stick", "apple"]) run(`clear VetBot ${drop}`);

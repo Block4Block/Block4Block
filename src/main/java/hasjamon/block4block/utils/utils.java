@@ -605,6 +605,12 @@ public class utils {
                 piston.setType(Material.AIR);
             }
 
+            // A bed's other half goes first, without physics: removed by the neighbour update that follows setType, it
+            // would be destroyed with drops, and a bed broken at its foot would drop itself from its head (4.18).
+            if (b.getBlockData() instanceof org.bukkit.block.data.type.Bed bed) {
+                Block other = b.getRelative(bed.getPart() == org.bukkit.block.data.type.Bed.Part.FOOT ? bed.getFacing() : bed.getFacing().getOppositeFace());
+                if (other.getType() == b.getType()) other.setType(Material.AIR, false);
+            }
             b.setType(Material.AIR);
             e.setCancelled(true);
         }

@@ -216,7 +216,6 @@ tnt-drops-enabled:
   - RED_BED
   - BLACK_BED
   - BED
-  - STRAW_BED # 26.3, like beds (SQ71)
 
 # Blocks that are exempt from Block4Block while in player's own claim
 blacklisted-claim-blocks:
@@ -784,7 +783,7 @@ blacklisted-blocks:
   - YELLOW_POPLAR_LEAVES
   - POPLAR_LOG
   - STRIPPED_POPLAR_LOG
-  # 26.3: poplar sapling like the other saplings, pale oak's left as it is (SQ68); straw bed like beds (SQ71)
+  # 26.3: poplar sapling like the other saplings, pale oak's left as it is (SQ68); straw bed free to break, drops nothing (the owner, 10 December)
   - POPLAR_SAPLING
   - STRAW_BED
 
@@ -1846,6 +1845,8 @@ no-loot-on-break:
   - RED_SHRUB
   - POTTED_POPLAR_SAPLING
   - SHELF_MUSHROOM
+  # straw bed: free to break (blacklisted-blocks) and drops nothing (the owner, 10 December)
+  - STRAW_BED
 
 # Blocks that require different blocks to break (BlockToBreak: BlockToSpend)
 # Original block type still allowed PLUS these substitutes
