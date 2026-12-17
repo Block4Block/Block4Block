@@ -37,6 +37,7 @@ bot.once("spawn", async () => {
     check("/support shows the approved text", chat.some(m => /paid for by its players/.test(m)) && chat.some(m => /no help in raids/.test(m)));
     check("/support shows the player's code", !!code, line);
     check("/support shows the Ko-fi link", chat.some(m => /ko-fi\.com\/hasjamon/.test(m)));
+    check("/support says how to fix a wrong code (SQ112)", chat.some(m => /Forgot the code or typed it wrong\? Send your code to HasJamOn on Ko-fi/.test(m)));
     const again = chat.length; bot.chat("/support"); await sleep(1500);
     check("the code stays the same", chat.slice(again).some(m => m.includes(code)));
     bot.chat("/supporter color cyan"); await sleep(1500);
