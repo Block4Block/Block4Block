@@ -576,14 +576,23 @@ public class utils {
             }
 
             if (foundType == null) {
-                String acceptedTypesStr = acceptedTypes.stream()
-                        .map(utils::itemName)
-                        .collect(Collectors.joining(" or "));
-                String message = chat(isFreeToBreakInClaim ?
-                        "&cClaim &athe area or spend 1 &c" + acceptedTypesStr + " &afrom your hotbar to break this!" :
-                        "&aSpend 1 &c" + acceptedTypesStr + " &afrom your hotbar to break this!");
+                // Players see each block by the game's own name, translated by their client (exact for every block, in
+                // their language); ops keep the code name (GRASS_BLOCK) they type in commands (the owner, SQ104).
+                java.util.List<net.md_5.bungee.api.chat.BaseComponent> parts = new java.util.ArrayList<>();
+                parts.addAll(java.util.Arrays.asList(TextComponent.fromLegacyText(chat(isFreeToBreakInClaim ?
+                        "&cClaim &athe area or spend 1 " : "&aSpend 1 "))));
+                boolean first = true;
+                for (Material m : acceptedTypes) {
+                    if (!first) parts.addAll(java.util.Arrays.asList(TextComponent.fromLegacyText(chat(" &aor "))));
+                    first = false;
+                    net.md_5.bungee.api.chat.BaseComponent name = p.isOp() ? new TextComponent(m.name())
+                            : new net.md_5.bungee.api.chat.TranslatableComponent(m.isItem() ? m.getItemTranslationKey() : m.getBlockTranslationKey());
+                    name.setColor(net.md_5.bungee.api.ChatColor.RED);
+                    parts.add(name);
+                }
+                parts.addAll(java.util.Arrays.asList(TextComponent.fromLegacyText(chat(" &afrom your hotbar to break this!"))));
                 e.setCancelled(true);
-                p.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(message));
+                p.spigot().sendMessage(ChatMessageType.ACTION_BAR, parts.toArray(new net.md_5.bungee.api.chat.BaseComponent[0]));
                 plugin.pluginManager.callEvent(new B4BlockBreakEvent(p, b, false, isFreeToBreakInClaim));
                 return;
             }
@@ -1492,14 +1501,4 @@ public class utils {
         return chestState1.getInventory().getHolder() == chestState2.getInventory().getHolder();
     }
 
-    /** A block or item as players read it: GRASS_BLOCK -> Grass Block (newcomer path, 17 December). */
-    public static String itemName(Material m) {
-        StringBuilder out = new StringBuilder();
-        for (String w : m.name().toLowerCase(java.util.Locale.ROOT).split("_")) {
-            if (w.isEmpty()) continue;
-            if (out.length() > 0) out.append(' ');
-            out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
-        }
-        return out.toString();
-    }
 }
