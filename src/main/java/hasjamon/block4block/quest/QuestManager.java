@@ -342,6 +342,9 @@ public class QuestManager implements Listener {
             String actionbar = reveal.getString("actionbar");
             if (actionbar != null) p.sendActionBar(net.kyori.adventure.text.Component.text(utils.chat(actionbar)));
             for (String line : reveal.getStringList("messages")) p.sendMessage(utils.chat(line));
+            // "How did you find Block4Block?", once, after the title (found-question in config.yml)
+            if (reveal.getBoolean("ask_found") && hasjamon.block4block.found.FoundQuestion.instance != null)
+                hasjamon.block4block.found.FoundQuestion.instance.askLater(p);
         }
         List<String> unlocks = q == null ? List.of() : q.getStringList("unlock_on_complete");
         for (String u : unlocks) unlock(p, u);

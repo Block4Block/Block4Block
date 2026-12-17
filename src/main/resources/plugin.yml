@@ -3,7 +3,7 @@ main: hasjamon.block4block.Block4Block
 api-version: 1.21
 authors: [ HasJamOn, Bahm, gtg_cya ]
 softdepend: [ ProtocolLib, packetevents ]
-version: 4.21
+version: 4.22
 description: Block4Block plugin
 commands:
   die:
@@ -56,6 +56,9 @@ commands:
     description: Shows, skips or restarts a player's questlines.
     usage: /<command> status|skip|reset|start <questline> [player]
     permission: op
+  b4bfound:
+    description: Answers "How did you find Block4Block?" (clicked in chat).
+    usage: /<command> <answer>
   support:
     description: What a Supporter membership gives, your code for Ko-fi and the link.
     usage: /<command>
