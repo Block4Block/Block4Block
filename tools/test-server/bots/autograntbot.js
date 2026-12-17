@@ -45,7 +45,7 @@ bot.once("spawn", async () => {
     const email = name.toLowerCase() + "@example.com";
     check("membership with the code is accepted", (await membership("T-" + name + "-1", "Love the server! " + code, email)) === "pending");
     check("the plugin grants it within a minute and thanks the player", await waitFor(() => chat.some(m => /Thank you for supporting/.test(m)), 75000));
-    check("the server log names the grant", logHas(new RegExp("Supporter grant \\d+: " + name + " \\(" + code + "\\) \\+31 days")));
+    check("the server log names the grant", logHas(new RegExp("Supporter grant \\d+: " + name + " \\(" + code + "\\) \\+35 days")));
     bot.chat("/supporter color"); await sleep(1500);
     check("a supporter is offered the colours", chat.some(m => /Pick a colour: .*cyan/.test(m)));
     bot.chat("/supporter color cyan"); await sleep(1500);
@@ -59,6 +59,11 @@ bot.once("spawn", async () => {
 
     check("renewal without a code is accepted by Ko-fi email", (await membership("T-" + name + "-2", "", email)) === "pending");
     check("the renewal is applied too", await waitFor(() => chat.filter(m => /Thank you for supporting/.test(m)).length >= 2, 75000));
+    // 35 days from each payment, never piled on top of the old end (SQ101's "a month plus a few days' grace")
+    run(`b4bsupporter info ${name}`); await sleep(1500);
+    const ends = [...fs.readFileSync(process.env.B4B_LOG, "utf8").matchAll(new RegExp(name + ": prefix, until (\\S+?);", "g"))];
+    const days = ends.length ? (Date.parse(ends[ends.length - 1][1]) - Date.now()) / 86400000 : -1;
+    check("the renewal keeps the end at 35 days from now", days > 34.9 && days < 35.1, days.toFixed(2) + " days");
     check("unknown code is accepted, then left for the owner", (await membership("T-" + name + "-3", "B4B-ZZZZ", "other@example.com")) === "pending");
     await sleep(70000);
     check("an unknown code grants nothing", !logHas(/\(B4B-ZZZZ\)/));

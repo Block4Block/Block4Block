@@ -39,7 +39,7 @@ DEFAULTS = {
     "sign_line_chars": 15,
     "name_max_chars": 32,
     # days of Supporter cosmetics per membership payment: a month and a few days' grace (SQ101)
-    "supporter_days": 31,   # one month and a day; each payment adds from the end of the last
+    "supporter_days": 35,   # SQ101: a month plus a few days' grace, counted from each payment
     # Ko-fi shop item direct link code -> request type (sign, tree, animal)
     "item_types": {},
     # fallback: words in the item name that give the type
