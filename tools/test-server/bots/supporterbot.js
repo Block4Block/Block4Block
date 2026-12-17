@@ -5,7 +5,7 @@ const mineflayer = require("mineflayer");
 const Vec3 = require("vec3");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const X = Number(process.argv[2] || 6000), Z = Number(process.argv[3] || 6000), Y = 150;
-const opts = name => ({ host: "127.0.0.1", port: 25570, username: name, auth: "offline", version: "1.21.10" });
+const opts = name => ({ host: "127.0.0.1", port: Number(process.env.B4B_PORT || 25570), username: name, auth: "offline", version: process.env.B4B_VERSION || "1.21.10" });
 
 const results = [];
 const check = (name, ok, detail) => { results.push([name, ok]); console.log((ok ? "PASS " : "FAIL ") + name + (detail ? "  (" + detail + ")" : "")); };

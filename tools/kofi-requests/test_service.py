@@ -128,5 +128,43 @@ for i in range(5):
     kofi("q%d" % i, "treecode", "cherry")
 check("five open requests make a stream due", svc.state()["stream_due"] is True)
 
+# Supporter memberships (SQ101)
+def member(txn, msg, email="fan@example.com", name="Fan"):
+    d = {"verification_token": "TOK", "type": "Subscription", "kofi_transaction_id": txn, "from_name": name, "email": email,
+         "message": msg, "amount": "5.00", "currency": "USD", "timestamp": k.iso(), "is_subscription_payment": True}
+    body = urllib.parse.urlencode({"data": json.dumps(d)}).encode()
+    return urllib.request.urlopen(urllib.request.Request(base + "/hooks/kofi", body)).read().decode()
+
+
+def get(path, headers):
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(base + path, headers=headers))
+        return r.status, json.loads(r.read() or b"[]")
+    except urllib.error.HTTPError as e:
+        return e.code, None
+
+
+check("membership with a code is pending", member("m1", "for my claims B4B-AB12") == "pending")
+check("membership is not a request", not svc.rows("txn='m1'"))
+check("grants need the plugin secret", get("/api/plugin/grants", {"X-B4B-Secret": "no"})[0] == 403)
+g = get("/api/plugin/grants", H)[1]
+check("plugin sees the pending grant with 31 days", len(g) == 1 and g[0]["code"] == "B4B-AB12" and g[0]["days"] == 31)
+check("plugin reports it applied", post("/api/plugin/grants/done", {"id": g[0]["id"], "ok": True, "player": "FanMC"}, H)[1].get("ok") is True)
+check("applied grants leave the list", get("/api/plugin/grants", H)[1] == [])
+check("renewal without a code matches by Ko-fi email", member("m2", "") == "pending" and get("/api/plugin/grants", H)[1][0]["code"] == "B4B-AB12")
+post("/api/plugin/grants/done", {"id": get("/api/plugin/grants", H)[1][0]["id"], "ok": True, "player": "FanMC"}, H)
+check("duplicate membership ignored", member("m2", "") == "duplicate")
+check("new member without a code is unmatched", member("m3", "hi!", email="new@example.com", name="Newcomer") == "unmatched")
+um = svc.state()["unmatched_members"]
+check("unmatched shows on the dashboard without the email", len(um) == 1 and um[0]["buyer"] == "Newcomer" and "new@example.com" not in json.dumps(um))
+check("a wrong code comes back unmatched", member("m4", "B4B-ZZZZ", email="typo@example.com") == "pending")
+gz = [x for x in get("/api/plugin/grants", H)[1] if x["code"] == "B4B-ZZZZ"][0]
+post("/api/plugin/grants/done", {"id": gz["id"], "ok": False, "reason": "unknown code"}, H)
+check("unknown code is unmatched", len(svc.state()["unmatched_members"]) == 2)
+check("the owner's fix needs a login", post("/api/action", {"action": "resolve", "id": um[0]["id"], "code": "B4B-CD34"})[0] == 401)
+check("the owner fixes it with the player's code", post("/api/action", {"action": "resolve", "id": um[0]["id"], "code": "b4b-cd34"}, cookie=cookie)[1].get("ok") is True)
+check("fixed grant goes back to the plugin", any(x["code"] == "B4B-CD34" for x in get("/api/plugin/grants", H)[1]))
+check("a malformed code is refused", post("/api/action", {"action": "resolve", "id": gz["id"], "code": "hello"}, cookie=cookie)[0] == 400)
+
 print("\n%d failed" % len(fails))
 raise SystemExit(1 if fails else 0)

@@ -67,6 +67,10 @@ public class Block4Block extends JavaPlugin {
             getCommand("b4bsupporter").setExecutor(supporterCmd);
             getCommand("b4bsupporter").setTabCompleter(supporterCmd);
         }
+        hasjamon.block4block.supporter.SupporterAutoGrant autoGrant = new hasjamon.block4block.supporter.SupporterAutoGrant(this, supporters);
+        for (String c : new String[]{"support", "supporter"}) {
+            if (getCommand(c) != null) { getCommand(c).setExecutor(autoGrant); getCommand(c).setTabCompleter(autoGrant); }
+        }
         hasjamon.block4block.requests.RequestReporter requestReporter = hasjamon.block4block.requests.RequestReporter.create(this);
         if (requestReporter != null) pluginManager.registerEvents(requestReporter, this);
         setCommandExecutors(); // Registers all the commands

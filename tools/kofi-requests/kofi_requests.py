@@ -38,6 +38,8 @@ DEFAULTS = {
     "sign_lines": 4,
     "sign_line_chars": 15,
     "name_max_chars": 32,
+    # days of Supporter cosmetics per membership payment: a month and a few days' grace (SQ101)
+    "supporter_days": 31,   # one month and a day; each payment adds from the end of the last
     # Ko-fi shop item direct link code -> request type (sign, tree, animal)
     "item_types": {},
     # fallback: words in the item name that give the type
@@ -82,6 +84,14 @@ class Store:
             active INTEGER DEFAULT 0, done_at TEXT, location TEXT, done_by TEXT)"""
         )
         self.db.execute("CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)")
+        # Supporter memberships (SQ101): each payment is a grant the plugin picks up; a payment without a code is
+        # matched by the Ko-fi email of an earlier one (kept only as a salted hash), else it waits as unmatched.
+        self.db.execute(
+            """CREATE TABLE IF NOT EXISTS grants(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, txn TEXT UNIQUE, buyer TEXT, email_hash TEXT, code TEXT,
+            days INTEGER, status TEXT, player TEXT, note TEXT, paid_at TEXT, done_at TEXT)"""
+        )
+        self.db.execute("CREATE TABLE IF NOT EXISTS links(email_hash TEXT PRIMARY KEY, code TEXT, player TEXT, at TEXT)")
         self.db.execute("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, what TEXT)")
         self.db.commit()
 
@@ -164,7 +174,9 @@ class Service:
         ptype = payload.get("type")
         if ptype not in ("Commission", "Shop Order", "Donation", "Subscription"):
             return 200, "ignored"
-        if ptype in ("Donation", "Subscription"):
+        if ptype == "Subscription":
+            return self.membership(payload)
+        if ptype == "Donation":
             self.store.log("%s from %s (not a request)" % (ptype, payload.get("from_name")))
             return 200, "noted"
         txn = payload.get("kofi_transaction_id") or payload.get("message_id")
@@ -202,6 +214,73 @@ class Service:
         return 200, "ok"
 
     # ---- queue --------------------------------------------------------
+    # ---- Supporter memberships ------------------------------------------
+    def email_hash(self, email):
+        email = (email or "").strip().lower()
+        if not email:
+            return None
+        return hashlib.sha256((self.plugin_secret + "|" + email).encode("utf-8")).hexdigest()
+
+    def membership(self, payload):
+        """A Ko-fi membership payment: becomes a pending grant for the plugin, or unmatched when no code is known."""
+        txn = payload.get("kofi_transaction_id") or payload.get("message_id")
+        if not txn:
+            return 400, "no transaction id"
+        _, _, code = parse_message(payload.get("message") or "")
+        eh = self.email_hash(payload.get("email"))
+        with self.store.lock:
+            db = self.store.db
+            if db.execute("SELECT 1 FROM grants WHERE txn=?", (txn,)).fetchone():
+                return 200, "duplicate"
+            if not code and eh:
+                row = db.execute("SELECT code FROM links WHERE email_hash=?", (eh,)).fetchone()
+                code = row["code"] if row else None
+            status = "pending" if code else "unmatched"
+            db.execute("INSERT INTO grants(txn,buyer,email_hash,code,days,status,note,paid_at) VALUES(?,?,?,?,?,?,?,?)",
+                       (txn, payload.get("from_name") or "Someone", eh, code, int(self.cfg["supporter_days"]), status,
+                        None if code else "no B4B- code in the message and no earlier payment from this Ko-fi email",
+                        payload.get("timestamp") or iso()))
+            db.commit()
+            self.store.log("Membership %s from %s: %s" % (txn, payload.get("from_name"), status))
+        return 200, status
+
+    def pending_grants(self):
+        with self.store.lock:
+            return [{"id": r["id"], "code": r["code"], "days": r["days"]}
+                    for r in self.store.db.execute("SELECT * FROM grants WHERE status='pending' ORDER BY id")]
+
+    def grant_done(self, body):
+        """The plugin reports a grant: applied to a player, or the code is unknown."""
+        try:
+            gid = int(body.get("id"))
+        except (TypeError, ValueError):
+            return False
+        with self.store.lock:
+            db = self.store.db
+            row = db.execute("SELECT * FROM grants WHERE id=? AND status='pending'", (gid,)).fetchone()
+            if not row:
+                return False
+            if body.get("ok"):
+                player = str(body.get("player") or "")[:16]
+                db.execute("UPDATE grants SET status='applied', player=?, done_at=? WHERE id=?", (player, iso(), gid))
+                if row["email_hash"]:
+                    db.execute("INSERT OR REPLACE INTO links(email_hash,code,player,at) VALUES(?,?,?,?)", (row["email_hash"], row["code"], player, iso()))
+            else:
+                db.execute("UPDATE grants SET status='unmatched', note=?, done_at=? WHERE id=?", (str(body.get("reason") or "unknown code")[:200], iso(), gid))
+            db.commit()
+            self.store.log("Grant %s: %s" % (gid, "applied to " + str(body.get("player")) if body.get("ok") else "unmatched"))
+        return True
+
+    def resolve(self, gid, code):
+        """The owner fixes an unmatched membership from the dashboard: give it the player's /support code."""
+        code = (code or "").strip().upper()
+        if not re.fullmatch(r"B4B-[A-Z0-9]{4}", code):
+            return False
+        with self.store.lock:
+            cur = self.store.db.execute("UPDATE grants SET status='pending', code=?, note=NULL WHERE id=? AND status='unmatched'", (code, gid))
+            self.store.db.commit()
+            return cur.rowcount == 1
+
     def rows(self, where, args=()):
         return [dict(r) for r in self.store.db.execute("SELECT * FROM requests WHERE " + where + " ORDER BY position", args)]
 
@@ -231,6 +310,8 @@ class Service:
             "stream_due": due,
             "stream_at": self.outputs._meta_get("stream_at"),
             "proposals": self.outputs.proposals() if due else [],
+            "unmatched_members": [dict(id=r["id"], buyer=r["buyer"], note=r["note"], paid_at=r["paid_at"]) for r in
+                                  self.store.db.execute("SELECT * FROM grants WHERE status='unmatched' ORDER BY id")],
             "now": iso(),
         }
 
@@ -325,6 +406,10 @@ def make_handler(svc):
                 if not self.authed():
                     return self.send(401, "login")
                 return self.send(200, json.dumps(svc.state()), "application/json")
+            if path == "/api/plugin/grants":
+                if not svc.plugin_secret or not hmac.compare_digest(self.headers.get("X-B4B-Secret", ""), svc.plugin_secret):
+                    return self.send(403, "bad secret")
+                return self.send(200, json.dumps(svc.pending_grants()), "application/json")
             if path == "/health":
                 return self.send(200, "ok")
             self.send(404, "not found")
@@ -356,7 +441,10 @@ def make_handler(svc):
                     j = json.loads(raw or b"{}")
                 except ValueError:
                     return self.send(400, "bad json")
-                ok = svc.action(j.get("action"), j.get("id"), j.get("slot"))
+                if j.get("action") == "resolve":
+                    ok = svc.resolve(j.get("id"), j.get("code"))
+                else:
+                    ok = svc.action(j.get("action"), j.get("id"), j.get("slot"))
                 return self.send(200 if ok else 400, json.dumps({"ok": ok}), "application/json")
             if path == "/api/screenshot":
                 if not self.authed():
@@ -371,6 +459,14 @@ def make_handler(svc):
                     return self.send(400, "not a png")
                 svc.outputs.send_screenshot(rid, png)
                 return self.send(200, "{}", "application/json")
+            if path == "/api/plugin/grants/done":
+                if not svc.plugin_secret or not hmac.compare_digest(self.headers.get("X-B4B-Secret", ""), svc.plugin_secret):
+                    return self.send(403, "bad secret")
+                try:
+                    j = json.loads(raw or b"{}")
+                except ValueError:
+                    return self.send(400, "bad json")
+                return self.send(200, json.dumps({"ok": svc.grant_done(j)}), "application/json")
             if path == "/api/plugin/complete":
                 if not svc.plugin_secret or not hmac.compare_digest(self.headers.get("X-B4B-Secret", ""), svc.plugin_secret):
                     return self.send(403, "bad secret")

@@ -118,6 +118,26 @@ public class SupporterPerks implements Listener {
         return until;
     }
 
+    /** A Ko-fi membership payment (SQ101): adds days to the perk, from its current end when it is still running;
+     *  a permanent grant stays permanent. Returns the new end (0 = permanent). */
+    public synchronized long extend(OfflinePlayer p, String perk, String color, int days, String by) {
+        ConfigurationSection cur = data.getConfigurationSection(path(p.getUniqueId(), perk));
+        long now = System.currentTimeMillis();
+        if (cur != null && cur.getLong("until", 0) == 0) return 0;
+        long from = cur != null ? Math.max(now, cur.getLong("until", 0)) : now;
+        long until = from + days * 86_400_000L;
+        grant(p, perk, color != null ? color : (cur != null ? cur.getString("color") : null), 1, by);
+        data.set(path(p.getUniqueId(), perk) + ".until", until);
+        save();
+        return until;
+    }
+
+    /** When the perk ends (0 = permanent), or -1 when the player doesn't have it. */
+    public long until(UUID id, String perk) {
+        if (!has(id, perk)) return -1;
+        return data.getLong(path(id, perk) + ".until", 0);
+    }
+
     /** Removes one perk, or all with perk == null. Returns whether anything was removed. */
     public synchronized boolean remove(UUID id, String perk) {
         boolean had;
