@@ -138,7 +138,7 @@ public class SupporterAutoGrant implements TabExecutor {
         link.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text("Open Ko-fi")));
         p.spigot().sendMessage(link);
         // SQ112: a forgotten or mistyped code waits on the owner's dashboard; this tells the player how to get it fixed
-        p.sendMessage(ChatColor.GRAY + "Forgot the code or typed it wrong? Send your code to HasJamOn on Ko-fi and we'll fix it.");
+        p.sendMessage(ChatColor.GRAY + "Paid without your code, or typed it wrong? Send this code to HasJamOn on Ko-fi and we'll fix it.");
         long until = perks.until(p.getUniqueId(), SupporterPerks.PREFIX);
         if (until == 0) p.sendMessage(ChatColor.GOLD + "You're a Supporter. Thank you!");
         else if (until > 0) p.sendMessage(ChatColor.GOLD + "You're a Supporter until " + new SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(new Date(until)) + ". Thank you!");
