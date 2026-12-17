@@ -27,7 +27,7 @@ solid ground.
    "Spend 1 Grass Block from your hotbar to break this!".
 2. **Fixed in 4.19:** the lectern hint read "followed by a list members"; now "a list of members".
 3. **For the owner (Server queue):** a newcomer's first punch at dirt starts the "Kill a pig" surprise, which takes
-   the boss bar; the claim questline is hidden until a pig is killed, though it still counts in the background.
+   the boss bar; the claim questline is hidden until a pig is killed.
 4. **For the owner (Server queue):** new players land up to 10 blocks from the plugin's safe spawn spot
    (`respawn_radius` 10, the vanilla default), often on tree tops; on spruce leaves there was nowhere to place the
    lectern.
