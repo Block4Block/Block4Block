@@ -148,7 +148,7 @@ check("membership with a code is pending", member("m1", "for my claims B4B-AB12"
 check("membership is not a request", not svc.rows("txn='m1'"))
 check("grants need the plugin secret", get("/api/plugin/grants", {"X-B4B-Secret": "no"})[0] == 403)
 g = get("/api/plugin/grants", H)[1]
-check("plugin sees the pending grant with 31 days", len(g) == 1 and g[0]["code"] == "B4B-AB12" and g[0]["days"] == 31)
+check("plugin sees the pending grant with 35 days", len(g) == 1 and g[0]["code"] == "B4B-AB12" and g[0]["days"] == 35)
 check("plugin reports it applied", post("/api/plugin/grants/done", {"id": g[0]["id"], "ok": True, "player": "FanMC"}, H)[1].get("ok") is True)
 check("applied grants leave the list", get("/api/plugin/grants", H)[1] == [])
 check("renewal without a code matches by Ko-fi email", member("m2", "") == "pending" and get("/api/plugin/grants", H)[1][0]["code"] == "B4B-AB12")
