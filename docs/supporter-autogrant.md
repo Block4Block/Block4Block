@@ -19,7 +19,8 @@ colour the player picks.
 - Renewals need no code: after the first matched payment, the service remembers which player belongs to the Ko-fi
   email. It stores only a hash of the email, keyed with the plugin secret.
 - A payment with no code, a mistyped code or an unknown code waits under "Supporters without a code" on the owner's
-  dashboard. The owner types the player's code (from the player, who reads it with /support) and presses Grant; the
+  dashboard. The player is told what to do in two places (SQ112): a line in /support, and the Ko-fi tier's thank-you
+  message. Both say to send the code to HasJamOn on Ko-fi, and Ko-fi emails the owner for each new message. The owner types the player's code (from the player, who reads it with /support) and presses Grant; the
   plugin applies it within a minute. Later renewals then match by email.
 
 ## How it works
