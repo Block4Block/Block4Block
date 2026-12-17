@@ -88,9 +88,11 @@ bot.once("spawn", async () => {
     await sleep(1000);
 
     // A newcomer's first instinct: punch the ground. B4B_NOPUNCH=1 skips it, to follow the claim questline alone.
+    // Spawn can be on leaves (respawn_radius 10, kept: SQ107). A player steps down onto ground; the bot gets a
+    // 3x3 of grass under it instead, so the punch below hits a block that costs one and the lectern has room.
+    run(`execute at ${name} run fill ~-1 ~-1 ~-1 ~1 ~-1 ~1 grass_block`); await sleep(1000);
     if (!process.env.B4B_NOPUNCH) {
     // Stand on grass (spawn can be on leaves, which break for free) so the punch hits a block that costs one.
-    run(`execute at ${name} run setblock ~ ~-1 ~ grass_block`); await sleep(1000);
     const ground = bot.blockAt(bot.entity.position.offset(0, -1, 0));
     note("bot", "tries to break " + (ground && ground.name) + " by hand");
     try { await bot.dig(ground, true); } catch (e) { note("bot", "dig: " + e.message); }
@@ -103,6 +105,11 @@ bot.once("spawn", async () => {
     }
 
     await drop("sugar_cane", 12); await sleep(2000);
+    if (!process.env.B4B_NOPUNCH) {
+      const order = [...bars.values()];
+      check("after the punch the claim step is on top and the surprise under it (SQ106)",
+        order.length >= 2 && !/pig/i.test(order[0]) && /pig/i.test(order[1]), order.join(" | "));
+    }
     check("step 1 sugar cane -> next step Kill a cow", await waitFor(() => barHas(/cow/i), 8000), [...bars.values()].join(" | "));
     await drop("leather", 4); await sleep(2000);
     check("step 2 leather -> Craft 4 books", await waitFor(() => barHas(/books/i), 8000), [...bars.values()].join(" | "));
@@ -142,10 +149,25 @@ bot.once("spawn", async () => {
       try { await bot.placeBlock(spot, { x: 0, y: 1, z: 0 }); break; } catch (e) { note("bot", "place lectern: " + e.message); await sleep(500); }
     }
     await sleep(800);
+    if (!bot.findBlock({ matching: bot.registry.blocksByName.lectern.id, maxDistance: 4 })) {
+      note("bot", "couldn't place the lectern itself; the server sets one beside it");
+      run(`execute at ${name} run setblock ~-2 ~ ~ lectern`); await sleep(1000);
+    }
     const lec = bot.findBlock({ matching: bot.registry.blocksByName.lectern.id, maxDistance: 4 });
     await bot.equip(bot.inventory.items().find(i => i.name === "writable_book"), "hand");
     await bot.activateBlock(lec);
     check("step 10 claim made: This land is yours.", await waitFor(() => seen.some(s => /land is yours/i.test(s[2])), 8000));
+    if (!process.env.B4B_NOPUNCH) {
+      // Ops keep the code name they type in commands (SQ104). Outside the new claim, so the block costs one.
+      run(`op ${name}`); run(`execute at ${name} run tp ${name} ~60 ~ ~`); await sleep(2500);
+      run(`execute at ${name} run fill ~-1 ~-1 ~-1 ~1 ~-1 ~1 grass_block`); await sleep(1000);
+      const n0 = seen.length;
+      try { await bot.dig(bot.blockAt(bot.entity.position.offset(0, -1, 0)), true); } catch (e) { note("bot", "dig: " + e.message); }
+      await sleep(1500);
+      const opSaid = seen.slice(n0).find(s => s[1] === "actionbar" && /from your hotbar/i.test(s[2]));
+      check("an op sees the code name (GRASS_BLOCK)", !!opSaid && /GRASS_BLOCK/.test(opSaid[2]), opSaid ? opSaid[2] : "no message");
+      run(`deop ${name}`);
+    }
     await sleep(3000);
   } catch (e) {
     check("path finished without an error", false, e.message);

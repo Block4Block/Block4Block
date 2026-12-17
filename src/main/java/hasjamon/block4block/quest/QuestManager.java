@@ -84,6 +84,8 @@ public class QuestManager implements Listener {
     /** What one online player is looking at right now. Not saved. */
     private static final class Session {
         final BossBar bar = Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SEGMENTED_10);
+        /** A surprise running beside the claim steps, shown under them (the owner, SQ106). */
+        final BossBar under = Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SEGMENTED_10);
         long lastProgressAt = System.currentTimeMillis();
         String shownKey = "";
         final Set<Integer> nudged = new HashSet<>();
@@ -105,6 +107,7 @@ public class QuestManager implements Listener {
         if (s == null || !s.bar.getPlayers().contains(p)) return;
         s.bar.removePlayer(p);
         s.bar.addPlayer(p);
+        if (s.under.getPlayers().contains(p)) { s.under.removePlayer(p); s.under.addPlayer(p); }
     }
 
     /** op tools: see where a player is, skip a step, or start the questlines over. */
@@ -128,7 +131,7 @@ public class QuestManager implements Listener {
     public void adminReset(Player p) {
         progress.set(p.getUniqueId().toString(), null);
         Session s = sessions.get(p.getUniqueId());
-        if (s != null) { s.bar.removeAll(); s.shownKey = ""; }
+        if (s != null) { s.bar.removeAll(); s.under.removeAll(); s.shownKey = ""; }
         markDirty();
         for (String q : questlineIds()) {
             ConfigurationSection start = questline(q).getConfigurationSection("start");
@@ -142,7 +145,7 @@ public class QuestManager implements Listener {
     public void shutdown() {
         utils.claimBarHidden = p -> false;
         utils.claimBarShown = p -> { };
-        for (Session s : sessions.values()) s.bar.removeAll();
+        for (Session s : sessions.values()) { s.bar.removeAll(); s.under.removeAll(); }
         sessions.clear();
         saveIfDirty();
     }
@@ -378,7 +381,8 @@ public class QuestManager implements Listener {
 
     // ---- boss bar -----------------------------------------------------------------------
 
-    /** The questline the player should see now: the newest active high-priority one, else the oldest-started active one. */
+    /** The questline on the top bar: the oldest-started active normal one (the claim steps), else the newest active
+     *  high-priority one. A newcomer's first punch must not hide the way to a first claim (the owner, SQ106). */
     private String displayed(Player p) {
         String best = null;
         long bestStarted = 0;
@@ -388,16 +392,42 @@ public class QuestManager implements Listener {
             boolean high = "high".equalsIgnoreCase(questline(id).getString("priority", "normal"));
             long started = progress.getLong(path(p, id, "started"));
             boolean better = best == null
-                    || (high && !bestHigh)
+                    || (!high && bestHigh)
                     || (high == bestHigh && (high ? started > bestStarted : started < bestStarted));
             if (better) { best = id; bestHigh = high; bestStarted = started; }
         }
         return best;
     }
 
+    /** The newest active high-priority questline when the top bar shows a normal one, else null. */
+    private String shownUnder(Player p, String top) {
+        if (top == null || "high".equalsIgnoreCase(questline(top).getString("priority", "normal"))) return null;
+        String best = null;
+        long bestStarted = 0;
+        for (String id : questlineIds()) {
+            if (!isActive(p, id) || !"high".equalsIgnoreCase(questline(id).getString("priority", "normal"))) continue;
+            long started = progress.getLong(path(p, id, "started"));
+            if (best == null || started > bestStarted) { best = id; bestStarted = started; }
+        }
+        return best;
+    }
+
+    private void refreshUnder(Player p, Session s, String top) {
+        String id = shownUnder(p, top);
+        List<Map<?, ?>> steps = id == null ? null : steps(id);
+        int idx = id == null ? -1 : Math.min(stepIndex(p, id), steps.size() - 1);
+        if (idx < 0) { s.under.removeAll(); return; }
+        int[] hn = haveNeed(p, id, steps.get(idx));
+        s.under.setTitle(utils.chat("&e" + label(str(steps.get(idx), "text"), hn)));
+        double within = hn[1] > 0 ? Math.min(1.0, hn[0] / (double) hn[1]) : 0.0;
+        s.under.setProgress(Math.max(0.0, Math.min(1.0, (idx + within) / steps.size())));
+        if (!s.under.getPlayers().contains(p)) s.under.addPlayer(p);   // added after the top bar, so it stacks under it
+    }
+
     private void refresh(Player p) {
         Session s = sessions.computeIfAbsent(p.getUniqueId(), k -> new Session());
         String id = displayed(p);
+        refreshUnder(p, s, id);
         if (id == null) {
             s.bar.removeAll();
             s.shownKey = "";
@@ -417,7 +447,10 @@ public class QuestManager implements Listener {
         s.bar.setTitle(utils.chat("&e" + label(text, hn)));
         double within = hn[1] > 0 ? Math.min(1.0, hn[0] / (double) hn[1]) : 0.0;
         s.bar.setProgress(Math.max(0.0, Math.min(1.0, (idx + within) / steps.size())));
-        if (!s.bar.getPlayers().contains(p)) s.bar.addPlayer(p);
+        if (!s.bar.getPlayers().contains(p)) {
+            s.bar.addPlayer(p);
+            if (s.under.getPlayers().contains(p)) { s.under.removePlayer(p); s.under.addPlayer(p); }   // keep it under
+        }
     }
 
     /** {have, need} for a step that counts something, else {0, 0}. */
@@ -548,7 +581,7 @@ public class QuestManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         Session s = sessions.remove(e.getPlayer().getUniqueId());
-        if (s != null) s.bar.removeAll();
+        if (s != null) { s.bar.removeAll(); s.under.removeAll(); }
         saveIfDirty();
     }
 
