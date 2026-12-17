@@ -162,10 +162,9 @@ bot.once("spawn", async () => {
       const csv = process.env.B4B_SERVER + "/plugins/Block4Block/found.csv";
       const rows = () => fs.existsSync(csv) ? fs.readFileSync(csv, "utf8").trim().split("\n").slice(1) : [];
       const r0 = rows().length;
-      check("the found question comes after the claim", await waitFor(() => seen.some(s => /^One quick question: how did you find Block4Block\?$/.test(s[2])), 15000));
-      check("its answers are on one line", seen.some(s => /\[A YouTube Short\] \[A friend\] \[Block4Block Lectern\] \[A search\] \[Somewhere else\]/.test(s[2])));
+      check("the found question comes about 45 s after the claim, as one message", await waitFor(() => seen.some(s => /^How did you find Block4Block\? \[A YouTube Short\] \[A friend\] \[Lectern\] \[A search\] \[Other\]$/.test(s[2])), 60000));
       bot.chat("/b4bfound friend");
-      check("answering thanks the player", await waitFor(() => seen.some(s => /Thanks! That helps us find more players/.test(s[2])), 4000));
+      check("answering thanks the player on the action bar", await waitFor(() => seen.some(s => s[1] === "actionbar" && /Thanks! That helps us find more players/.test(s[2])), 4000));
       bot.chat("/b4bfound shorts"); await sleep(1500);
       const r = rows().slice(r0);
       check("found.csv logs one ask and one answer, no name", r.length === 2 && /,asked,$/.test(r[0]) && /,answer,friend$/.test(r[1]) && !r.join().includes(name), r.join(" | "));

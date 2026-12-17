@@ -1,15 +1,16 @@
 # "How did you find Block4Block?" (BIZ33, 17 December)
 
 Nobody knew how the players who joined since 18 November found the server, so no channel could be judged. A newcomer
-is now asked once, about 7 seconds after the "This land is yours." title of their first claim:
+is now asked once, about 45 seconds after the "This land is yours." title of their first claim, in one chat message:
 
 ```
-One quick question: how did you find Block4Block?
-[A YouTube Short] [A friend] [Block4Block Lectern] [A search] [Somewhere else]
+How did you find Block4Block? [A YouTube Short] [A friend] [Lectern] [A search] [Other]
 ```
 
-One click answers it and the player sees "Thanks! That helps us find more players like you." Players never have to
-type anything, and ignoring the question is fine. A player who already answered can't answer again.
+One click answers it, and "Thanks! That helps us find more players like you." shows on the action bar, not in chat.
+Players never have to type anything, and ignoring the question is fine. A player who already answered can't answer
+again. It is one message, once, and well after the claim's own lines, because the owner worried about flooding the
+chat (SQ115).
 
 ## The log
 `plugins/Block4Block/found.csv`, one line per ask and one per answer, with no names:

@@ -65,8 +65,11 @@ public class FoundQuestion implements CommandExecutor {
         asked.set(p.getUniqueId().toString(), "asked");
         save();
         log("asked", "");
-        p.sendMessage(ChatColor.GOLD + plugin.getConfig().getString("found-question.question"));
+        // One chat message, question and answers together (the owner, SQ115: don't flood the chat)
         List<BaseComponent> line = new ArrayList<>();
+        TextComponent q = new TextComponent(plugin.getConfig().getString("found-question.question") + " ");
+        q.setColor(ChatColor.GOLD);
+        line.add(q);
         for (Map.Entry<String, String> a : answers().entrySet()) {
             TextComponent b = new TextComponent("[" + a.getValue() + "]");
             b.setColor(ChatColor.AQUA);
@@ -87,7 +90,8 @@ public class FoundQuestion implements CommandExecutor {
         asked.set(id, key);
         save();
         log("answer", key);
-        p.sendMessage(ChatColor.GRAY + plugin.getConfig().getString("found-question.thanks"));
+        p.sendActionBar(net.kyori.adventure.text.Component.text(plugin.getConfig().getString("found-question.thanks"),
+                net.kyori.adventure.text.format.NamedTextColor.GRAY));   // the action bar, so it adds no chat line
         return true;
     }
 
