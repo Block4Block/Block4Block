@@ -2048,6 +2048,21 @@ spawn-egg-weights:
   WITHER_SPAWN_EGG: 0
   ENDER_DRAGON_SPAWN_EGG: 0
 
+# "How did you find Block4Block?" (BIZ33): asked once, delay-seconds after a questline with ask_found: true finishes
+# (the first claim), as one line of clickable answers. plugins/Block4Block/found.csv gets one line per ask and per
+# answer (time,event,answer), with no names; found.yml remembers who was asked. The answer keys are what the CSV counts.
+found-question:
+  enabled: true
+  delay-seconds: 7
+  question: "One quick question: how did you find Block4Block?"
+  answers:
+    shorts: "A YouTube Short"
+    friend: "A friend"
+    lectern: "Block4Block Lectern"
+    search: "A search"
+    other: "Somewhere else"
+  thanks: "Thanks! That helps us find more players like you."
+
 # Questlines shown on a boss bar. A step says what to do and never why; the reason is the reveal.
 # complete."on" (quoted: a bare on is a boolean in YAML): pickup (item, optional count or source_entity) | craft (item, optional count) | has_items (items)
 #              | write_book (contains: words, {player} is the player's name) | claim_book_placed
@@ -2061,6 +2076,7 @@ questlines:
       subtitle: "&7Others can no longer place blocks here."
       messages:
         - "&6Join the community on Discord: &1&nhttps://discord.gg/EQptDp8RUA"
+      ask_found: true
     unlock_on_complete: [claim_bossbar]
     steps:
       - text: "Collect sugar cane"

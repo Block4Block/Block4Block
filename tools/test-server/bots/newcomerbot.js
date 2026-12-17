@@ -157,6 +157,19 @@ bot.once("spawn", async () => {
     await bot.equip(bot.inventory.items().find(i => i.name === "writable_book"), "hand");
     await bot.activateBlock(lec);
     check("step 10 claim made: This land is yours.", await waitFor(() => seen.some(s => /land is yours/i.test(s[2])), 8000));
+    // "How did you find Block4Block?" once, a few seconds after the title; one click answers it (BIZ33)
+    if (process.env.B4B_SERVER) {
+      const csv = process.env.B4B_SERVER + "/plugins/Block4Block/found.csv";
+      const rows = () => fs.existsSync(csv) ? fs.readFileSync(csv, "utf8").trim().split("\n").slice(1) : [];
+      const r0 = rows().length;
+      check("the found question comes after the claim", await waitFor(() => seen.some(s => /^One quick question: how did you find Block4Block\?$/.test(s[2])), 15000));
+      check("its answers are on one line", seen.some(s => /\[A YouTube Short\] \[A friend\] \[Block4Block Lectern\] \[A search\] \[Somewhere else\]/.test(s[2])));
+      bot.chat("/b4bfound friend");
+      check("answering thanks the player", await waitFor(() => seen.some(s => /Thanks! That helps us find more players/.test(s[2])), 4000));
+      bot.chat("/b4bfound shorts"); await sleep(1500);
+      const r = rows().slice(r0);
+      check("found.csv logs one ask and one answer, no name", r.length === 2 && /,asked,$/.test(r[0]) && /,answer,friend$/.test(r[1]) && !r.join().includes(name), r.join(" | "));
+    }
     if (!process.env.B4B_NOPUNCH) {
       // Ops keep the code name they type in commands (SQ104). Outside the new claim, so the block costs one.
       run(`op ${name}`); run(`execute at ${name} run tp ${name} ~60 ~ ~`); await sleep(2500);

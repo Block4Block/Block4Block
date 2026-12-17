@@ -67,6 +67,7 @@ public class Block4Block extends JavaPlugin {
             getCommand("b4bsupporter").setExecutor(supporterCmd);
             getCommand("b4bsupporter").setTabCompleter(supporterCmd);
         }
+        if (getCommand("b4bfound") != null) getCommand("b4bfound").setExecutor(new hasjamon.block4block.found.FoundQuestion(this));
         hasjamon.block4block.supporter.SupporterAutoGrant autoGrant = new hasjamon.block4block.supporter.SupporterAutoGrant(this, supporters);
         for (String c : new String[]{"support", "supporter"}) {
             if (getCommand(c) != null) { getCommand(c).setExecutor(autoGrant); getCommand(c).setTabCompleter(autoGrant); }
