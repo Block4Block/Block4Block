@@ -96,7 +96,9 @@ bot.once("spawn", async () => {
   for (let tries = 0; tries < 8; tries++) {
     const X = 3000 + Math.floor(Math.random() * 40) * 480, Z = -3000 - Math.floor(Math.random() * 40) * 480;
     const before = bot.entity.position.clone();
-    run(`execute in minecraft:overworld run spreadplayers ${X} ${Z} 0 40 false VetBot`);
+    // X and Z are cell centres (3000 and 480 are 24 and 0 mod 48). Land within a block of the centre: the lectern
+    // (2 west) and the test blocks (up to 3 away) must share the claim cell. A spread of 40 once put them in two cells.
+    run(`execute in minecraft:overworld run spreadplayers ${X} ${Z} 0 1 false VetBot`);
     for (let i = 0; i < 60 && bot.entity.position.distanceTo(before) < 100; i++) await sleep(100);
     if (bot.entity.position.distanceTo(before) >= 100 && !claimed().includes(cellOf(bot.entity.position))) break;
   }
@@ -194,8 +196,14 @@ bot.once("spawn", async () => {
   await bot.lookAt(lec.offset(0.5, 0.9, 0.5)); await sleep(300);
   try { await bot.activateBlock(bot.blockAt(lec)); } catch (e) { console.log("lectern: " + e.message); }
   await sleep(2000);
-  const claims = fs.readFileSync(path.join(process.env.B4B_SERVER, "plugins/Block4Block/claimdata.yml"), "utf8");
-  check("the lectern with the claim book makes a claim", /members: VetBot/.test(claims), claims.split("\n").filter(l => /VetBot|\|/.test(l)).join(" ").slice(0, 120));
+  // The claim this run made: the landing cell was unclaimed, so its entry must exist now with VetBot as a member
+  // (an old VetBot claim elsewhere in the file used to pass this check).
+  const claims = claimed();
+  const at = claims.indexOf(cellOf(p));
+  const entry = at < 0 ? "" : claims.slice(at, at + 400).split(/\n(?=\S)/)[0];
+  check("the lectern with the claim book claims this run's cell", /members: VetBot/.test(entry), cellOf(p) + " " + entry.replace(/\s+/g, " ").slice(0, 120));
+  const cells = [lec, p.offset(1, 0, -2), p.offset(2, 0, 2), p.offset(2, 0, 3), p.offset(3, 0, -3), p.offset(3, 0, -2)].map(cellOf);
+  check("the lectern and every test block inside the claim share one cell", cells.every(c => c === cellOf(p)), cells.join(" "));
 
   // Inside the bot's own claim: stone isn't Free in Claims, so it still costs one.
   left = await breakStone(p.offset(2, 0, 2));
