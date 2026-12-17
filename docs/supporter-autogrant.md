@@ -12,8 +12,10 @@ colour the player picks.
 - `/supporter color <colour>` (SQ102: the player chooses) works while the membership runs and ends with it.
 
 ## Renewals and mistakes
-- Each monthly payment adds 31 days (`supporter_days` in the service's config.json), counted from the end of the
-  current period, so a payment a few days late never cuts a month short. A permanent grant stays permanent.
+- Each payment keeps the look on until 35 days after that payment (`supporter_days` in the service's config.json):
+  a month plus a few days' grace, as SQ101 said. It is counted from the payment, not added to the old end, so the
+  grace doesn't pile up and the look ends about 5 days after a cancelled membership's last month. A permanent grant
+  stays permanent.
 - Renewals need no code: after the first matched payment, the service remembers which player belongs to the Ko-fi
   email. It stores only a hash of the email, keyed with the plugin secret.
 - A payment with no code, a mistyped code or an unknown code waits under "Supporters without a code" on the owner's
