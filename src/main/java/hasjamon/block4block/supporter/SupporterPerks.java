@@ -10,7 +10,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.map.MapPalette;
 
 import java.io.File;
@@ -90,16 +89,28 @@ public class SupporterPerks implements Listener {
 
     // ---- chat ----------------------------------------------------------------------------------------------
 
+    /** A supporter's chat line: the star (hover says what it means, a click runs /support), then "<name> message"
+     *  with the name in their claim colour. Players without perks keep the server's normal chat. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onChat(AsyncPlayerChatEvent e) {
+    public void onChat(io.papermc.paper.event.player.AsyncChatEvent e) {
         UUID id = e.getPlayer().getUniqueId();
-        String format = e.getFormat();
-        // The name (%1$s) takes the claim colour; the reset after it keeps the message itself uncoloured.
+        boolean star = has(id, PREFIX);
         String nameColor = nameColor(id);
-        if (nameColor != null) format = format.replace("%1$s", nameColor + "%1$s" + org.bukkit.ChatColor.RESET);
-        // The format is a String.format pattern: a literal % in the prefix has to be doubled.
-        if (has(id, PREFIX)) format = chatPrefix().replace("%", "%%") + " " + format;
-        e.setFormat(format);
+        if (!star && nameColor == null) return;
+        var legacy = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection();
+        net.kyori.adventure.text.Component prefix = !star ? net.kyori.adventure.text.Component.empty()
+                : legacy.deserialize(chatPrefix())
+                    .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(net.kyori.adventure.text.Component.text(
+                            plugin.getConfig().getString("supporters.star-hover"), net.kyori.adventure.text.format.NamedTextColor.GOLD)))
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/support"))
+                    .append(net.kyori.adventure.text.Component.text(" "));
+        e.renderer((source, displayName, message, viewer) -> {
+            net.kyori.adventure.text.Component name = nameColor == null ? displayName
+                    : legacy.deserialize(nameColor + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(displayName));
+            return net.kyori.adventure.text.Component.empty().append(prefix)
+                    .append(net.kyori.adventure.text.Component.text("<")).append(name)
+                    .append(net.kyori.adventure.text.Component.text("> ")).append(message);
+        });
     }
 
     // ---- writing (ops, and later the Ko-fi service) ---------------------------------------------------------
