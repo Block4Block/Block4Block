@@ -2153,6 +2153,9 @@ supporters:
   # for protanopia and deuteranopia). Check a new colour the same way before adding it.
   # Ko-fi memberships grant the cosmetics by themselves (SQ101): the plugin asks the request service (kofi-requests.url
   # and its secret file) for new grants once a minute. /support shows the player's code and this link.
+  # Hovering over the star in chat shows this; clicking it runs /support (the owner, 18 December: so nobody takes the
+  # star for staff or powers).
+  star-hover: "Supporter: backs Block4Block on Ko-fi. Cosmetic only, no advantages. Click for /support."
   auto-grant: true
   kofi-url: "https://ko-fi.com/hasjamon"
   claim-colors:
