@@ -5,6 +5,11 @@
 #   3. If a key doesn't exist in config.yml, the plugin will look for it in default.yml
 
 
+# One line to the owner's own Discord channel when somebody joins for the first time (SQ132). The file holds the
+# channel's webhook address, a secret: never put it here. No file, no messages.
+new-player-alert:
+  webhook-file: "plugins/Block4Block/new_player_webhook.txt"
+
 #Block players from interacting with the Stonecutter.
 block-stonecutter: true
 # Should all coordinates in messages show as [hidden] instead for all players, regardless of their /coords settings
