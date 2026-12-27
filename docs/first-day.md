@@ -8,6 +8,7 @@ lost on death, one sleeper skips the night. Player numbers come from the live pl
 | Arrival | 12 of 12 land unhurt |
 | First night, using the free bed | 0 of 8 die; 7 of 8 fall asleep within 4 s, and the night is over in 7 s |
 | First night, walking about | 7 of 8 die, 22 deaths, the first 68 s after dusk |
+| First night, standing still | 5 of 8 die, 66 deaths, the first 18 s after dusk; some die again and again where they wake up |
 | Death without a bed set | wakes 19 blocks from the dropped things; the only line is about the next free bed |
 | Losing a claim, online or away | told, with the place |
 | Real players who stayed 2 to 60 minutes (102) | 61 died, 233 times; 19 ever slept |
