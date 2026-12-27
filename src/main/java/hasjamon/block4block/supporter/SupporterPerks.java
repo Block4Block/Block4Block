@@ -143,6 +143,15 @@ public class SupporterPerks implements Listener {
         return until;
     }
 
+    /** The supporter picks a colour: it ends with the star, to the millisecond (0 = permanent). A colour that was given
+     *  for good stays for good. */
+    public synchronized void chooseColor(OfflinePlayer p, String color, long until) {
+        long end = until(p.getUniqueId(), CLAIM_COLOR) == 0 ? 0 : until;
+        grant(p, CLAIM_COLOR, color, end == 0 ? 0 : 1, "self");
+        data.set(path(p.getUniqueId(), CLAIM_COLOR) + ".until", end);
+        save();
+    }
+
     /** When the perk ends (0 = permanent), or -1 when the player doesn't have it. */
     public long until(UUID id, String perk) {
         if (!has(id, perk)) return -1;

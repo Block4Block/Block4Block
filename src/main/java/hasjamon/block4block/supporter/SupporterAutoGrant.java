@@ -92,16 +92,9 @@ public class SupporterAutoGrant implements TabExecutor {
         }
         String color = args[1].toLowerCase(Locale.ROOT);
         // the colour lasts exactly as long as the membership
-        if (until == 0) perks.grant(p, SupporterPerks.CLAIM_COLOR, color, 0, "self");
-        else setUntil(p, until, color);
+        perks.chooseColor(p, color, until);
         p.sendMessage(ChatColor.GOLD + "Your claims and name are now " + color + ".");
         return true;
-    }
-
-    private void setUntil(Player p, long until, String color) {
-        long days = Math.max(1, (until - System.currentTimeMillis() + 86_399_999L) / 86_400_000L);
-        perks.remove(p.getUniqueId(), SupporterPerks.CLAIM_COLOR);
-        perks.grant(p, SupporterPerks.CLAIM_COLOR, color, (int) days, "self");
     }
 
     @Override

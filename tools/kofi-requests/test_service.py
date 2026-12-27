@@ -192,5 +192,36 @@ member("m7", "gift for Bob B4B-CD35")
 check("a full code nobody has goes to the owner, not to the payer's own player", refuse("m7", "B4B-CD35") is None)
 check("a renewal in Turkish still goes by the Ko-fi email", member("m8", "B4B - \u0130yim") == "pending" and svc.store.db.execute("SELECT code FROM grants WHERE txn='m8'").fetchone()["code"] == "B4B-AB12")
 
+# The Supporter path walked end to end (27 December)
+first_id = svc.store.db.execute("SELECT MIN(id) FROM grants").fetchone()[0]
+check("a new database never reuses an id the plugin has applied before", first_id > 1_700_000_000)
+check("a full code in letters only, typed without the dash, reaches the plugin", member("w1", "b4b wxyz", email="bare@example.com") == "pending"
+      and any(x["code"] == "B4B-WXYZ" for x in get("/api/plugin/grants", H)[1]))
+check("words after b4b that can't be a code stay words", [k.bare_code(m) for m in ("b4b love", "I love B4Block!", "B4BLOCK", "b4b rocks", "b4block.org", None)] == [None] * 6)
+check("a word that could be one goes to the owner once the plugin refuses it", member("w2", "go b4b team", email="team@example.com") == "pending" and refuse("w2", "B4B-TEAM") is None
+      and any(u["note"] == "unknown code" for u in svc.state()["unmatched_members"]))
+check("a known payer's word is not read as a code", member("w3", "go b4b team") == "pending" and svc.store.db.execute("SELECT code FROM grants WHERE txn='w3'").fetchone()["code"] == "B4B-AB12")
+check("an unknown payment type leaves a trace", kofi("w4", "x", "hi", typ="Something New") == 200 and any("Something New" in r["what"] for r in map(dict, svc.store.db.execute("SELECT what FROM events"))))
+check("an unmatched member's message is kept, never the email", member("w5", "my name is Steve", email="steve@example.com") == "unmatched"
+      and any("my name is Steve" in r["what"] for r in map(dict, svc.store.db.execute("SELECT what FROM events")))
+      and not any("steve@example.com" in r["what"] for r in map(dict, svc.store.db.execute("SELECT what FROM events"))))
+
+
+def paid(txn, day, msg=""):
+    """A membership payment from one shared Ko-fi email on that day, applied by the plugin; returns the code it went to."""
+    d = {"verification_token": "TOK", "type": "Subscription", "kofi_transaction_id": txn, "from_name": "Parent", "email": "two@example.com", "message": msg, "timestamp": day + "T12:00:00Z"}
+    svc.intake(d)
+    r = svc.store.db.execute("SELECT id, code FROM grants WHERE txn=?", (txn,)).fetchone()
+    svc.grant_done({"id": r["id"], "ok": True, "player": r["code"][4:]})
+    return r["code"]
+
+
+paid("p1", "2027-01-03", "B4B-AAAA"); paid("p2", "2027-01-20", "B4B-BBBB")
+check("one email, two players: each renewal goes to the one whose month is up", [paid("p3", "2027-02-03"), paid("p4", "2027-02-20"), paid("p5", "2027-03-03"), paid("p6", "2027-03-20")] == ["B4B-AAAA", "B4B-BBBB"] * 2)
+svc.store.db.execute("DELETE FROM grants WHERE email_hash=?", (svc.email_hash("two@example.com"),))
+paid("s1", "2027-01-31", "B4B-AAAA"); paid("s2", "2027-02-10", "B4B-BBBB")
+check("a payer who moved to another account keeps the new one", [paid("s3", "2027-03-10"), paid("s4", "2027-04-10")] == ["B4B-BBBB"] * 2)
+check("a month after 31 January is 28 February", k.month_after(k.parse_time("2027-01-31T00:00:00Z")).strftime("%m-%d") == "02-28" and k.month_after(k.parse_time("2026-12-05T00:00:00Z")).strftime("%Y-%m") == "2027-01")
+
 print("\n%d failed" % len(fails))
 raise SystemExit(1 if fails else 0)
