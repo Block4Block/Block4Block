@@ -737,6 +737,7 @@ public class QuestManager implements Listener {
     }
 
     private void directedTick(Player p) {
+        if (p.isDead()) return;   // on the death screen: it would use up their skeletons unseen
         long now = System.currentTimeMillis();
         for (String id : questlineIds()) {
             if (directedCfg(id) == null || !isActive(p, id)) continue;
@@ -751,12 +752,10 @@ public class QuestManager implements Listener {
             org.bukkit.entity.Entity cur = d.mob == null ? null : Bukkit.getEntity(d.mob);
             boolean alive = cur instanceof Mob && cur.isValid() && !cur.isDead();
             boolean engaged = alive && p.equals(((Mob) cur).getTarget());
-            if ((!alive || !engaged) && now - d.lastAt >= 120_000) spawnDirected(p, id, true);   // not engaged after 2 min
-            long started = progress.getLong(path(p, id, "started"));
-            if (!d.tenMinutesDone && now - started >= 600_000) {   // ignored for 10 min: one more, the text help is on the bar
-                d.tenMinutesDone = true;
-                spawnDirected(p, id, true);
-            }
+            boolean idle = (!alive || !engaged) && now - d.lastAt >= 120_000;   // not engaged after 2 min
+            boolean ignored = !d.tenMinutesDone && now - progress.getLong(path(p, id, "started")) >= 600_000;   // for 10 min: one more, the text help is on the bar
+            if (ignored) d.tenMinutesDone = true;
+            if (idle || ignored) spawnDirected(p, id, true);   // one, also when both are due (coming back after a break)
         }
     }
 
@@ -782,8 +781,17 @@ public class QuestManager implements Listener {
             Directed d = directed.get(p.getUniqueId() + "|" + id);
             if (d == null || !d.diedToIt) continue;
             d.diedToIt = false;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && isActive(p, id) && onScreen(p, id)) spawnDirected(p, id, true); }, 60L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline() && !p.isDead() && isActive(p, id) && onScreen(p, id) && !stillNear(p, d)) spawnDirected(p, id, true);
+            }, 60L);
         }
+    }
+
+    /** The last one is still around, because the player woke up near where they died: no second one beside it. */
+    private boolean stillNear(Player p, Directed d) {
+        org.bukkit.entity.Entity cur = d.mob == null ? null : Bukkit.getEntity(d.mob);
+        return cur != null && cur.isValid() && !cur.isDead() && cur.getWorld().equals(p.getWorld())
+                && cur.getLocation().distanceSquared(p.getLocation()) <= 32 * 32;
     }
 
     /** On the top bar or the one under it. */
