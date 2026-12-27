@@ -36,7 +36,7 @@ solid ground.
 minecraft-data's 26.3 recipes point at the wrong item ids, and mineflayer's craft silently does nothing for some 3x3
 recipes, so the bot fills the crafting grid by hand. The crafting table is set by the server (it isn't a quest step).
 
-## 4.25: where step 1 lost the two newest players (27 December 2026)
+## 4.26: where step 1 lost the two newest players (27 December 2026)
 
 From the 27 December 04:00 backup (player files, `questprogress.yml`, the saved world), not the server's log:
 
@@ -50,9 +50,11 @@ From the 27 December 04:00 backup (player files, `questprogress.yml`, the saved 
 The bar says "Collect sugar cane" and, after 5 minutes, only "near water". For the first player the water beside them had
 none. Why each one quit isn't recorded; that step 1 gave them no way to find it is.
 
-- `point_to: { block: SUGAR_CANE, radius: 256 }` on a step adds an arrow and a distance to the bar. It turns with the
-  player, reads only chunks that already exist, and never points at a plant on claimed land.
 - The "Kill a skeleton" surprise sends its skeleton again. Since 4.19 put surprises on the second bar, it never did
   (timegame2: started, `spawns: 0`).
 
-Test: `tools/test-server/bots/pointerbot.js`, on a copy of the live world with a bot put where each player stood.
+An arrow and a distance on the bar were built for this (4.25, never installed) and taken out: the owner chose "No arrow"
+(SQ128, 27 December). "An arrow would be too intrusive and go against the design principles of both minecraft and
+block4block. We need to keep the design grounded and intuitive without forceful ui elements like that."
+
+Test: `tools/test-server/bots/surprisebot.js` (the skeleton is sent; the claim step shows no arrow).

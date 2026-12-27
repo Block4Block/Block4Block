@@ -2081,8 +2081,6 @@ questlines:
     steps:
       - text: "Collect sugar cane"
         complete: { "on": pickup, item: SUGAR_CANE, count: 12 }
-        # An arrow and a distance to the nearest one outside every claim; radius in blocks. Remove the line to turn it off.
-        point_to: { block: SUGAR_CANE, radius: 256 }
         stuck: { "300": "near water", "600": "Sugar cane grows on riverbanks and beaches." }
       - text: "Kill a cow"
         complete: { "on": pickup, item: LEATHER, count: 4 }

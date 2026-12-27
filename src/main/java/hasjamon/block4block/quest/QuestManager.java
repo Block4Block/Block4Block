@@ -61,7 +61,6 @@ import java.util.*;
  */
 public class QuestManager implements Listener {
     private static final long CHECK_TICKS = 40;
-    private static final long POINT_TICKS = 10;
     private static final long SAVE_TICKS = 20 * 60;
     private static final long ITEM_SOURCE_TTL_MS = 10 * 60 * 1000;
 
@@ -97,7 +96,6 @@ public class QuestManager implements Listener {
         this.file = new File(plugin.getDataFolder(), "questprogress.yml");
         this.progress = YamlConfiguration.loadConfiguration(file);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, CHECK_TICKS, CHECK_TICKS);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::pointTick, POINT_TICKS, POINT_TICKS);
         Bukkit.getScheduler().runTaskTimer(plugin, this::saveIfDirty, SAVE_TICKS, SAVE_TICKS);
         utils.claimBarHidden = this::claimBarHidden;
         utils.claimBarShown = this::moveBarBelowClaimBar;
@@ -449,7 +447,7 @@ public class QuestManager implements Listener {
             s.nudged.clear();
         }
         int[] hn = haveNeed(p, id, steps.get(idx));
-        s.bar.setTitle(utils.chat("&e" + label(text, hn) + pointer(p, steps.get(idx))));
+        s.bar.setTitle(utils.chat("&e" + label(text, hn)));
         double within = hn[1] > 0 ? Math.min(1.0, hn[0] / (double) hn[1]) : 0.0;
         s.bar.setProgress(Math.max(0.0, Math.min(1.0, (idx + within) / steps.size())));
         if (!s.bar.getPlayers().contains(p)) {
@@ -483,33 +481,6 @@ public class QuestManager implements Listener {
 
     private static String label(String text, int[] haveNeed) {
         return haveNeed[1] > 1 ? text + " (" + haveNeed[0] + "/" + haveNeed[1] + ")" : text;
-    }
-
-    // ---- the arrow to the nearest block a step asks for ------------------------------------
-
-    private final Map<String, BlockPointer> pointers = new HashMap<>();
-
-    /** {@code point_to: { block: SUGAR_CANE, radius: 256 }} on a step: an arrow and a distance after its text. */
-    private String pointer(Player p, Map<?, ?> step) {
-        Map<String, Object> cfg = sub(step, "point_to");
-        Material m = cfg.isEmpty() ? null : Material.matchMaterial(String.valueOf(cfg.get("block")));
-        if (m == null) return "";
-        int radius = cfg.get("radius") instanceof Number ? ((Number) cfg.get("radius")).intValue() : 256;
-        return pointers.computeIfAbsent(m + "/" + radius, k -> new BlockPointer(plugin, m, radius)).text(p);
-    }
-
-    /** Keeps the arrow turning with the player between the two-second checks. */
-    private void pointTick() {
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            String id = displayed(p);
-            if (id == null || !sessions.containsKey(p.getUniqueId())) continue;
-            List<Map<?, ?>> steps = steps(id);
-            int idx = stepIndex(p, id);
-            if (idx < 0 || idx >= steps.size()) continue;
-            String arrow = pointer(p, steps.get(idx));
-            if (!arrow.isEmpty()) sessions.get(p.getUniqueId()).bar.setTitle(
-                    utils.chat("&e" + label(str(steps.get(idx), "text"), haveNeed(p, id, steps.get(idx))) + arrow));
-        }
     }
 
     // ---- periodic checks (statistics, inventory, stuck help) -------------------------------
@@ -574,9 +545,7 @@ public class QuestManager implements Listener {
         boolean first = true;
         for (Map.Entry<Integer, String> e : byTime.entrySet()) {
             if (waited < e.getKey()) break;
-            if (first && !pointer(p, steps.get(idx)).isEmpty()) {
-                first = false;   // the arrow already says where
-            } else if (first) {
+            if (first) {
                 // The step text never changes; only the "where" help underneath it.
                 s.bar.setTitle(utils.chat("&e" + text + " &7- " + e.getValue()));
                 first = false;
@@ -616,7 +585,6 @@ public class QuestManager implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         Session s = sessions.remove(e.getPlayer().getUniqueId());
         if (s != null) { s.bar.removeAll(); s.under.removeAll(); }
-        for (BlockPointer b : pointers.values()) b.forget(e.getPlayer());
         saveIfDirty();
     }
 
