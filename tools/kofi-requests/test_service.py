@@ -165,6 +165,15 @@ check("the owner's fix needs a login", post("/api/action", {"action": "resolve",
 check("the owner fixes it with the player's code", post("/api/action", {"action": "resolve", "id": um[0]["id"], "code": "b4b-cd34"}, cookie=cookie)[1].get("ok") is True)
 check("fixed grant goes back to the plugin", any(x["code"] == "B4B-CD34" for x in get("/api/plugin/grants", H)[1]))
 check("a malformed code is refused", post("/api/action", {"action": "resolve", "id": gz["id"], "code": "hello"}, cookie=cookie)[0] == 400)
+for i, (typed, want) in enumerate([("b4b-ab12", "B4B-AB12"), ("B4B ab12", "B4B-AB12"), ("b4bab12 hi", "B4B-AB12"), ("my code: B4B \u2013 AB12", "B4B-AB12"),
+                                   ("b4b-wxyz", "B4B-WXYZ"), ("b4b love you", None), ("I love B4Block!", None), ("b4block.org", None), ("B4B rocks", None)]):
+    check("code typed as %r reads as %s" % (typed, want), k.parse_message(typed)[2] == want)
+check("a renewal with a typo in the code is accepted", member("m5", "B4B-QQQQ") == "pending")
+g5 = [x for x in get("/api/plugin/grants", H)[1] if x["code"] == "B4B-QQQQ"][0]
+post("/api/plugin/grants/done", {"id": g5["id"], "ok": False, "reason": "unknown code"}, H)
+check("and falls back to the player this Ko-fi email paid for before", any(x["id"] == g5["id"] and x["code"] == "B4B-AB12" for x in get("/api/plugin/grants", H)[1]))
+post("/api/plugin/grants/done", {"id": g5["id"], "ok": False, "reason": "unknown code"}, H)
+check("an email whose own code is refused too goes to the owner, not in circles", any(x["id"] == g5["id"] for x in svc.state()["unmatched_members"]))
 
 print("\n%d failed" % len(fails))
 raise SystemExit(1 if fails else 0)
