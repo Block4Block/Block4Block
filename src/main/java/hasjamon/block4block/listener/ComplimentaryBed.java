@@ -67,9 +67,7 @@ public class ComplimentaryBed implements Listener {
         bed.setItemMeta(meta);
 
         player.getInventory().addItem(bed);
-        // Until they have slept once, say what the bed is for (SQ138)
-        player.sendMessage(ChatColor.GRAY + "Complimentary Bed #" + newBedCount + " collected."
-                + (player.getStatistic(org.bukkit.Statistic.SLEEP_IN_BED) == 0 ? " Sleep in it at dusk and the night passes." : ""));
+        player.sendMessage(ChatColor.GRAY + "Complimentary Bed #" + newBedCount + " collected.");
 
         bedUsage.set(pID + ".name", player.getName());
         bedUsage.set(pID + ".nextAvailable", now + cooldownDuration);
