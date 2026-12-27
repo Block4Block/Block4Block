@@ -21,6 +21,7 @@ import java.util.UUID;
 public class Block4Block extends JavaPlugin {
     public PluginManager pluginManager = getServer().getPluginManager();
     public ConfigManager cfg;
+    public hasjamon.block4block.history.ClaimHistory history;
     private static Block4Block instance;
     private ClaimVisual claimVisual;
     public hasjamon.block4block.quest.QuestManager quests;
@@ -50,6 +51,8 @@ public class Block4Block extends JavaPlugin {
         populateConfigConstants();
         claimVisual = new ClaimVisual(this);
         claimContestCommandInstance = new ClaimContestCommand(this);
+        history = new hasjamon.block4block.history.ClaimHistory(this);
+        pluginManager.registerEvents(history, this);
         registerEvents(); // Registers all the listeners
         quests = new hasjamon.block4block.quest.QuestManager(this);
         pluginManager.registerEvents(quests, this);
@@ -100,6 +103,7 @@ public class Block4Block extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (history != null) history.save();
         if (pluginManager.isPluginEnabled("packetevents")) {
             hasjamon.block4block.tooltips.TooltipsBootstrap.disable();
             hasjamon.block4block.versions.RefusedVersions.disable();

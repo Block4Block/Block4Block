@@ -184,6 +184,7 @@ public class utils {
                 return false;
             }
 
+            plugin.history.clear(getClaimID(block.getLocation()));
             setChunkClaim(block, members, sendMessage, null);
             updateClaimCount();
             plugin.cfg.saveClaimData();
@@ -604,6 +605,7 @@ public class utils {
         }
 
         if (noloot) {
+            plugin.history.record(p, b);   // the event is cancelled below, so ClaimHistory's own listener doesn't see it
             dropInventory(b);
 
             // It would be great if we could just use `e.setDropItems(false);` instead of the below
