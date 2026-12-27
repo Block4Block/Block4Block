@@ -119,7 +119,10 @@ public class ComplimentaryBed implements Listener {
                     + ", nextAvailable=" + nextAvailable + ", now=" + now);
 
             // Check cooldown only (no limit check)
+            boolean told = event.getRespawnReason() == PlayerRespawnEvent.RespawnReason.DEATH
+                    && DeathPlace.tell(plugin, player);   // the line that helps comes instead of the one about no bed (SQ134)
             if (now < nextAvailable) {
+                if (told) return;
                 double diff = (nextAvailable - now) / (60.0 * 60 * 1000);
                 DecimalFormat decimals = new DecimalFormat("#.#");
                 player.sendMessage(ChatColor.GRAY + "You did not receive a Complimentary Bed. Next (Bed #"
