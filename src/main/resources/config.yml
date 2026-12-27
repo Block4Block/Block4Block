@@ -2143,7 +2143,6 @@ dynamic-spawn:
   require-use: true
   center: auto             # or { x: 0, z: 0 }
   claim-buffer: 1          # cells kept free of claims around the new spawn
-  cane-within: 100         # only cells with sugar cane this near, for the first book (SQ133); 0 turns it off
   max-skips-per-move: 200
   announce: true
 

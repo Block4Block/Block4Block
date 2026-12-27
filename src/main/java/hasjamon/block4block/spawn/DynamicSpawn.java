@@ -3,7 +3,6 @@ package hasjamon.block4block.spawn;
 import hasjamon.block4block.Block4Block;
 import hasjamon.block4block.utils.utils;
 import org.bukkit.Bukkit;
-import org.bukkit.ChunkSnapshot;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -43,7 +42,7 @@ public class DynamicSpawn implements Listener {
     private static final Set<Material> BAD_FLOOR = EnumSet.of(Material.WATER, Material.LAVA, Material.MAGMA_BLOCK,
             Material.FIRE, Material.SOUL_FIRE, Material.CACTUS, Material.POWDER_SNOW, Material.CAMPFIRE,
             Material.SOUL_CAMPFIRE, Material.SWEET_BERRY_BUSH, Material.COBWEB, Material.ICE, Material.PACKED_ICE);
-    private static final long PREPARE_AHEAD_MS = 30 * 60 * 1000;   // the cane search loads land; it must be done in time
+    private static final long PREPARE_AHEAD_MS = 5 * 60 * 1000;
 
     private final Block4Block plugin;
     private final YamlConfiguration config;
@@ -67,7 +66,6 @@ public class DynamicSpawn implements Listener {
 
     private volatile Plan prepared;
     private boolean preparing;
-    private boolean searched;   // a search ended since the last move, with or without a result
 
     public DynamicSpawn(Block4Block plugin) {
         this.plugin = plugin;
@@ -341,14 +339,11 @@ public class DynamicSpawn implements Listener {
         if (w == null || !cfgBool("enabled", true) || paused) return;
         OffsetDateTime now = OffsetDateTime.now();
         if (!now.isBefore(nextMoveAt)) {
-            if (preparing) return;                              // the search is still running; look again in a minute
-            if (prepared == null && !searched && (!cfgBool("require-use", true) || usedSinceMove)) { prepare(w); return; }   // just restarted
-            searched = false;
             moveScheduled(w, now);
             return;
         }
-        // Choose the next cell and load its land about half an hour ahead, so the move itself does not lag.
-        if (!preparing && !searched && prepared == null && (!cfgBool("require-use", true) || usedSinceMove)
+        // Choose the next cell and load its chunks about five minutes ahead, so the move itself does not lag.
+        if (!preparing && prepared == null && (!cfgBool("require-use", true) || usedSinceMove)
                 && Duration.between(now, nextMoveAt).toMillis() <= PREPARE_AHEAD_MS) {
             prepare(w);
         }
@@ -405,72 +400,23 @@ public class DynamicSpawn implements Listener {
 
     private void prepare(World w) {
         preparing = true;
-        search(w, step, outward, new int[]{Math.max(1, cfgInt("max-skips-per-move", 200))}, null, p -> {
-            prepared = p;          // null: the move looks on its own, without asking for sugar cane
-            preparing = false;
-            searched = true;
-        });
-    }
-
-    /**
-     * Looks along the path, one cell at a time and without holding up the server, for the first cell that qualifies
-     * and has sugar cane within cane-within blocks (SQ133: a claim starts with paper). Without any such cell within
-     * the skip limit it settles for the first one that qualified. Calls done on the main thread, with null for none.
-     */
-    private void search(World w, long s, boolean out, int[] skips, Plan firstGood, java.util.function.Consumer<Plan> done) {
-        Plan c = candidateAfter(w, s, out, skips, null);
-        if (c == null) {
-            if (firstGood != null && cfgInt("cane-within", 0) > 0) plugin.getLogger().info("Dynamic spawn: no cell with sugar cane near within the skip limit; taking the first good one.");
-            done.accept(firstGood);
-            return;
-        }
+        Plan c = candidateAfter(w, step, outward, new int[]{Math.max(1, cfgInt("max-skips-per-move", 200))}, null);
+        if (c == null) { preparing = false; return; }
         int[] cell = cellOfStep(c.step);
-        int size = cellBlocks(), x0 = cell[0] * size, z0 = cell[1] * size;
-        load(w, x0, z0, x0 + size - 1, z0 + size - 1).thenAccept(own -> sync(() -> {
-            c.spot = safeSpot(w, cell[0], cell[1]);   // its chunks are loaded now
-            if (c.spot == null) { search(w, c.step, c.outward, skips, firstGood, done); return; }
-            int within = cfgInt("cane-within", 0);
-            if (within <= 0) { done.accept(c); return; }
-            int x = c.spot.getBlockX(), z = c.spot.getBlockZ();
-            load(w, x - within, z - within, x + within, z + within).thenAccept(land -> {
-                boolean cane = caneNear(land, x, z, within);
-                sync(() -> {
-                    if (cane) done.accept(c);
-                    else search(w, c.step, c.outward, skips, firstGood == null ? c : firstGood, done);
-                });
-            });
-        }));
-    }
-
-    private void sync(Runnable r) {
-        if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, r);
-    }
-
-    /** Copies of the chunks that cover this area, loaded (or made) in the background. */
-    private CompletableFuture<List<ChunkSnapshot>> load(World w, int x0, int z0, int x1, int z1) {
-        List<CompletableFuture<ChunkSnapshot>> loads = new ArrayList<>();
-        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++)
-            for (int cz = z0 >> 4; cz <= z1 >> 4; cz++)
-                loads.add(w.getChunkAtAsync(cx, cz).thenApply(ch -> ch.getChunkSnapshot(true, false, false)));
-        return CompletableFuture.allOf(loads.toArray(new CompletableFuture[0])).thenApply(v -> loads.stream().map(CompletableFuture::join).toList());
-    }
-
-    /** Sugar cane on the surface within this many blocks, outside claims: cane in a claim is somebody's farm. */
-    private boolean caneNear(List<ChunkSnapshot> land, int x, int z, int within) {
-        for (ChunkSnapshot ch : land)
-            for (int dx = 0; dx < 16; dx++)
-                for (int dz = 0; dz < 16; dz++) {
-                    int bx = (ch.getX() << 4) + dx, bz = (ch.getZ() << 4) + dz;
-                    long ddx = bx - x, ddz = bz - z;
-                    if (ddx * ddx + ddz * ddz > (long) within * within) continue;
-                    int y = ch.getHighestBlockYAt(dx, dz);   // cane doesn't block movement, so this is the block under it
-                    for (int up = 0; up <= 1; up++)
-                        if (ch.getBlockType(dx, y + up, dz) == Material.SUGAR_CANE) {
-                            int[] cell = cellAt(bx, bz);
-                            if (!claimed(cell[0], cell[1])) return true;
-                        }
-                }
-        return false;
+        int size = cellBlocks();
+        int c0x = (cell[0] * size) >> 4, c0z = (cell[1] * size) >> 4, n = utils.claimWidth;
+        List<CompletableFuture<?>> loads = new ArrayList<>();
+        for (int dx = 0; dx < n; dx++)
+            for (int dz = 0; dz < n; dz++) loads.add(w.getChunkAtAsync(c0x + dx, c0z + dz));
+        CompletableFuture.allOf(loads.toArray(new CompletableFuture[0])).whenComplete((v, ex) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Location spot = safeSpot(w, cell[0], cell[1]);   // its chunks are loaded now
+                    if (spot != null) {
+                        c.spot = spot;
+                        prepared = c;                                // otherwise the move looks further on its own
+                    }
+                    preparing = false;
+                }));
     }
 
     // ---- who used the spawn ------------------------------------------------------------------------------
@@ -518,21 +464,10 @@ public class DynamicSpawn implements Listener {
         return out;
     }
 
-    /** Finds the next spawn the way a scheduled move does and hands the lines over when it's done. */
-    public void next(java.util.function.Consumer<List<String>> tell) {
-        World w = world();
-        if (w == null) { tell.accept(List.of("The spawn world was not found.")); return; }
-        search(w, step, outward, new int[]{Math.max(1, cfgInt("max-skips-per-move", 200))}, null, p -> {
-            if (p == null) { tell.accept(nextWithoutCane()); return; }
-            int[] cell = cellOfStep(p.step);
-            tell.accept(List.of("The next spawn would be in cell " + cell[0] + "," + cell[1] + " (ring " + SpawnWalker.ringOf(p.step) + ", "
-                    + Math.abs(p.step - step) + " steps along), at " + where(p.spot) + "."));
-        });
-    }
-
-    private List<String> nextWithoutCane() {
+    public List<String> next() {
         World w = world();
         List<String> out = new ArrayList<>();
+        if (w == null) { out.add("The spawn world was not found."); return out; }
         List<String> why = new ArrayList<>();
         Plan p = choose(w, why);
         if (p == null) {
@@ -548,13 +483,9 @@ public class DynamicSpawn implements Listener {
         return out;
     }
 
-    public void moveNow(java.util.function.Consumer<Boolean> done) {
+    public boolean moveNow() {
         World w = world();
-        if (w == null) { done.accept(false); return; }
-        search(w, step, outward, new int[]{Math.max(1, cfgInt("max-skips-per-move", 200))}, null, p -> {
-            prepared = p;
-            done.accept(doMove(w));
-        });
+        return w != null && doMove(w);
     }
 
     public void setPaused(boolean pause) {
