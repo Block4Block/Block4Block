@@ -132,6 +132,7 @@ public class BlockBreak implements Listener {
                 }
 
                 // Break the chest block (without dropping the chest itself)
+                plugin.history.record(p, b);
                 b.setType(Material.AIR);
 
                 // Drop a chest if in own claim (free breaking)
@@ -196,8 +197,10 @@ public class BlockBreak implements Listener {
                                     if (b.getRelative(x, y, z).getType() == Material.ANDESITE)
                                         if (plugin.getConfig().getBoolean("andesite-splash-reduce-durability"))
                                             p.breakBlock(b.getRelative(x, y, z));
-                                        else
+                                        else {
+                                            plugin.history.record(p, b.getRelative(x, y, z));
                                             b.getRelative(x, y, z).breakNaturally(p.getInventory().getItemInMainHand());
+                                        }
                 }
                 return;
             }
