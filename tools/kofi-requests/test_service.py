@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import urllib.parse
 import urllib.request
 import http.server
@@ -165,15 +166,31 @@ check("the owner's fix needs a login", post("/api/action", {"action": "resolve",
 check("the owner fixes it with the player's code", post("/api/action", {"action": "resolve", "id": um[0]["id"], "code": "b4b-cd34"}, cookie=cookie)[1].get("ok") is True)
 check("fixed grant goes back to the plugin", any(x["code"] == "B4B-CD34" for x in get("/api/plugin/grants", H)[1]))
 check("a malformed code is refused", post("/api/action", {"action": "resolve", "id": gz["id"], "code": "hello"}, cookie=cookie)[0] == 400)
-for i, (typed, want) in enumerate([("b4b-ab12", "B4B-AB12"), ("B4B ab12", "B4B-AB12"), ("b4bab12 hi", "B4B-AB12"), ("my code: B4B \u2013 AB12", "B4B-AB12"),
-                                   ("b4b-wxyz", "B4B-WXYZ"), ("b4b love you", None), ("I love B4Block!", None), ("b4block.org", None), ("B4B rocks", None)]):
-    check("code typed as %r reads as %s" % (typed, want), k.parse_message(typed)[2] == want)
-check("a renewal with a typo in the code is accepted", member("m5", "B4B-QQQQ") == "pending")
-g5 = [x for x in get("/api/plugin/grants", H)[1] if x["code"] == "B4B-QQQQ"][0]
-post("/api/plugin/grants/done", {"id": g5["id"], "ok": False, "reason": "unknown code"}, H)
-check("and falls back to the player this Ko-fi email paid for before", any(x["id"] == g5["id"] and x["code"] == "B4B-AB12" for x in get("/api/plugin/grants", H)[1]))
-post("/api/plugin/grants/done", {"id": g5["id"], "ok": False, "reason": "unknown code"}, H)
-check("an email whose own code is refused too goes to the owner, not in circles", any(x["id"] == g5["id"] for x in svc.state()["unmatched_members"]))
+for typed, want in [("b4b-ab12", "B4B-AB12"), ("B4B ab12", "B4B-AB12"), ("b4bab12 hi", "B4B-AB12"), ("my code: B4B \u2013 AB12", "B4B-AB12"),
+                    ("b4b-wxyz", "B4B-WXYZ"), ("b4b - best server! my code is b4b-7k2q", "B4B-7K2Q"), ("Happy B4B 2026! code b4b 7k2q", "B4B-7K2Q"),
+                    ("b4b love you", None), ("I love B4Block!", None), ("b4block.org", None), ("B4B rocks", None),
+                    ("B4B - \u0130sim Ahmet", None), ("B4B-\u212ay12", None)]:
+    check("code typed as %a reads as %s" % (typed, want), k.retyped_code(typed) == want)
+t0 = time.time(); k.retyped_code("B4B" + " " * 200000)
+check("a message full of spaces is read at once", time.time() - t0 < 1)
+for order in ["B4B - Best\nserver ever", "Welcome to\nB4B 2026", "B4B - Cool Cow", "Sir b4b-bean", "b4b_kyle"]:
+    check("an order's own words stay: %r" % order, k.parse_message(order) == (order, None, None))
+
+
+def refuse(txn, code):
+    """The plugin says nobody has this code; returns the grant's code after that, or None once the owner has it."""
+    gid = [r["id"] for r in svc.store.db.execute("SELECT id FROM grants WHERE txn=? AND status='pending' AND code=?", (txn, code))][0]
+    post("/api/plugin/grants/done", {"id": gid, "ok": False, "reason": "unknown code"}, H)
+    return next((x["code"] for x in get("/api/plugin/grants", H)[1] if x["id"] == gid), None)
+
+
+check("a retyped code reaches the plugin", member("m5", "b4b ab12", email="retype@example.com") == "pending" and any(x["code"] == "B4B-AB12" for x in get("/api/plugin/grants", H)[1]))
+member("m6", "B4B - Best server!")
+check("a renewal whose greeting looks like a code goes by the Ko-fi email", refuse("m6", "B4B-BEST") == "B4B-AB12")
+check("and to the owner if that is refused too, not in circles", refuse("m6", "B4B-AB12") is None and svc.store.db.execute("SELECT status FROM grants WHERE txn='m6'").fetchone()["status"] == "unmatched")
+member("m7", "gift for Bob B4B-CD35")
+check("a full code nobody has goes to the owner, not to the payer's own player", refuse("m7", "B4B-CD35") is None)
+check("a renewal in Turkish still goes by the Ko-fi email", member("m8", "B4B - \u0130yim") == "pending" and svc.store.db.execute("SELECT code FROM grants WHERE txn='m8'").fetchone()["code"] == "B4B-AB12")
 
 print("\n%d failed" % len(fails))
 raise SystemExit(1 if fails else 0)

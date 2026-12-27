@@ -18,6 +18,8 @@ colour the player picks.
   stays permanent.
 - Renewals need no code: after the first matched payment, the service remembers which player belongs to the Ko-fi
   email. It stores only a hash of the email, keyed with the plugin secret.
+- A retyped code (`b4b-7k2q`, `B4B 7K2Q`) counts in a membership, not in shop orders: there, "B4B - Best" is the
+  buyer's own text.
 - A payment with no code, a mistyped code or an unknown code waits under "Supporters without a code" on the owner's
   dashboard. The player is told what to do in two places (SQ112): a line in /support, and the Ko-fi tier's thank-you
   message. Both say to send the code to HasJamOn on Ko-fi, and Ko-fi emails the owner for each new message. The owner types the player's code (from the player, who reads it with /support) and presses Grant; the
