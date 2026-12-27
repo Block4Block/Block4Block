@@ -111,18 +111,28 @@ def classify(cfg, item_code, item_name, message):
     return "unknown"
 
 
+STRICT_CODE = re.compile(r"\bB4B-[A-Z0-9]{4}\b")
+LOOSE_CODE = re.compile(r"\b[Bb]4[Bb] {0,3}([-\u2010-\u2015_]?) {0,3}([A-Za-z0-9]{4})\b")
+RETYPED = "retyped code"   # a pending grant's note when its code was only a loose match
+
+
+def retyped_code(message):
+    """A /support code as people retype it: lowercase, or a space or nothing for the dash. For memberships only: in a
+    sign or a name, "B4B - Best" is what the buyer ordered. "b4b love" is a greeting and "B4BLOCK" the server, so it
+    needs a dash or a digit. Plain letters only: the plugin never picks up a code with any other."""
+    found = [m for m in LOOSE_CODE.finditer(message or "") if m.group(1) or re.search("[0-9]", m.group(2))]
+    # "b4b - best server! code b4b-7k2q": digits and letters together look most like a code
+    best = max(found, key=lambda m: bool(re.search("[0-9]", m.group(2)) and re.search("[A-Za-z]", m.group(2))), default=None)
+    return "B4B-" + best.group(2).upper() if best else None
+
+
 def parse_message(message):
     """Pull the discord name and /support code out of the buyer's message; the rest is the text."""
     code = None
-    # As /support shows it, else as people retype it: lowercase, or a space or nothing for the dash. "b4b love" is a
-    # greeting and "B4BLOCK" the server, so a loose match counts only with a dash or a digit in it.
-    m = re.search(r"\bB4B-[A-Z0-9]{4}\b", message or "")
-    if not m:
-        m = next((x for x in re.finditer(r"(?i)\bB4B *([-\u2010-\u2015_]?) *([A-Z0-9]{4})\b", message or "")
-                  if x.group(1) or re.search(r"\d", x.group(2))), None)
+    m = STRICT_CODE.search(message or "")
     if m:
-        code = "B4B-" + m.group(0)[-4:].upper()
-        message = message.replace(m.group(0), "")
+        code = m.group(0)
+        message = message.replace(code, "")
     discord = None
     m = re.search(r"(?im)^\s*discord\s*[:=-]\s*(.+)$", message or "")
     if m:
@@ -232,6 +242,8 @@ class Service:
         if not txn:
             return 400, "no transaction id"
         _, _, code = parse_message(payload.get("message") or "")
+        retyped = None if code else retyped_code(payload.get("message"))
+        code = code or retyped
         eh = self.email_hash(payload.get("email"))
         with self.store.lock:
             db = self.store.db
@@ -243,7 +255,7 @@ class Service:
             status = "pending" if code else "unmatched"
             db.execute("INSERT INTO grants(txn,buyer,email_hash,code,days,status,note,paid_at) VALUES(?,?,?,?,?,?,?,?)",
                        (txn, payload.get("from_name") or "Someone", eh, code, int(self.cfg["supporter_days"]), status,
-                        None if code else "no B4B- code in the message and no earlier payment from this Ko-fi email",
+                        RETYPED if retyped else None if code else "no B4B- code in the message and no earlier payment from this Ko-fi email",
                         payload.get("timestamp") or iso()))
             db.commit()
             self.store.log("Membership %s from %s: %s" % (txn, payload.get("from_name"), status))
@@ -271,7 +283,7 @@ class Service:
                 if row["email_hash"]:
                     db.execute("INSERT OR REPLACE INTO links(email_hash,code,player,at) VALUES(?,?,?,?)", (row["email_hash"], row["code"], player, iso()))
             elif self._code_by_email(row):
-                # A typo in a renewal: this Ko-fi email already belongs to a player, so use that player's code.
+                # What looked like a retyped code wasn't one: go by the Ko-fi email, as for a message without a code.
                 code = self._code_by_email(row)
                 db.execute("UPDATE grants SET code=?, note=? WHERE id=?", (code, "code %s is unknown; matched by Ko-fi email" % row["code"], gid))
                 db.commit()
@@ -284,7 +296,10 @@ class Service:
         return True
 
     def _code_by_email(self, row):
-        """The code of the player this payment's Ko-fi email paid for before, unless that is the code just refused."""
+        """The code of the player this payment's Ko-fi email paid for before. Only for a loose match: a code in full
+        that nobody has may be a gift or a new account, so the owner decides."""
+        if row["note"] != RETYPED:
+            return None
         link = self.store.db.execute("SELECT code FROM links WHERE email_hash=?", (row["email_hash"],)).fetchone() if row["email_hash"] else None
         return link["code"] if link and link["code"] != row["code"] else None
 
