@@ -31,13 +31,17 @@ bot.once("spawn", async () => {
     const q = process.env.B4B_SERVER + "/plugins/Block4Block/questprogress.yml";
     const spawned = await waitFor(() => { const y = fs.readFileSync(q, "utf8"); const u = y.slice(y.indexOf(bot.player.uuid)); const m = u.match(/surprise_stone:[\s\S]*?spawns: (\d+)/); return m && Number(m[1]) > 0; }, 75000);
     check("and the skeleton is sent (spawns > 0)", !!spawned);
-    // It kills the player: it must come back after the respawn, also from the second bar (4.27)
-    // the server log: questprogress.yml is only saved now and then
+    // It kills the player. Waking up beside it: no second one (4.30). Waking up far from it: it comes back, also from
+    // the second bar (4.27). Counted in the server log: questprogress.yml is only saved now and then.
     const count = () => (fs.readFileSync(process.env.B4B_LOG, "utf8").match(new RegExp(name + " surprise_stone directed spawn", "g")) || []).length;
-    const before = count(); run(`effect clear ${name}`); await sleep(1000);
-    run(`execute at ${name} run damage ${name} 1000 minecraft:arrow by @e[type=skeleton,sort=nearest,limit=1]`);
+    const before = count(); run(`effect clear ${name}`); run(`execute at ${name} run spawnpoint ${name} ~ ~ ~`);
+    run(`execute at ${name} run tag @e[type=skeleton,sort=nearest,limit=1] add mine_${name}`); await sleep(1000);
+    const die = () => run(`damage ${name} 1000 minecraft:arrow by @e[tag=mine_${name},limit=1]`);
+    die(); await sleep(9000);
+    check("waking up beside the skeleton brings no second one", count() === before, before + " then " + count());
+    die(); run(`execute as @e[tag=mine_${name}] at @s run tp @s ~60 ~ ~`);
     const again = await waitFor(() => count() > before, 30000);
-    check("the skeleton that killed the player comes back after the respawn", !!again, before + " then " + count());
+    check("waking up far from it, it comes back", !!again && count() === before + 1, before + " then " + count());
   } catch (e) { check("finished without an error", false, e.stack); }
   console.log(`\n${pass}/${total} passed`);
   bot.quit(); setTimeout(() => process.exit(pass === total ? 0 : 1), 500);
