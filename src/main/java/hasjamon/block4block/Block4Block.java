@@ -23,6 +23,7 @@ public class Block4Block extends JavaPlugin {
     public ConfigManager cfg;
     private static Block4Block instance;
     private ClaimVisual claimVisual;
+    private ClaimBreaks claimBreaks;
     public hasjamon.block4block.quest.QuestManager quests;
     public hasjamon.block4block.supporter.SupporterPerks supporters;
     public hasjamon.block4block.spawn.DynamicSpawn dynamicSpawn;
@@ -51,6 +52,7 @@ public class Block4Block extends JavaPlugin {
         claimVisual = new ClaimVisual(this);
         claimContestCommandInstance = new ClaimContestCommand(this);
         registerEvents(); // Registers all the listeners
+        pluginManager.registerEvents(claimBreaks = new ClaimBreaks(this), this);
         quests = new hasjamon.block4block.quest.QuestManager(this);
         pluginManager.registerEvents(quests, this);
         if (getCommand("b4bquest") != null) getCommand("b4bquest").setExecutor(new hasjamon.block4block.quest.QuestCommand(quests));
@@ -106,6 +108,7 @@ public class Block4Block extends JavaPlugin {
             hasjamon.block4block.versions.RefusedVersions.disable();
         }
         if (quests != null) quests.shutdown();
+        if (claimBreaks != null) claimBreaks.save();
     }
 
     private void checkReflectionAvailability() {
