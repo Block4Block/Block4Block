@@ -27,8 +27,11 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -89,7 +92,10 @@ public final class ClaimHistory implements Listener {
             if (!plugin.cfg.getClaimData().contains(claimID)) clear(claimID);
         if (!dirty) return;
         try {
-            data.save(file);
+            // Written beside the old file first, so a crash halfway can't leave half a history
+            File next = new File(file.getPath() + ".new");
+            data.save(next);
+            Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             dirty = false;
         } catch (IOException e) {
             plugin.getLogger().warning("Couldn't save claimhistory.yml: " + e.getMessage());
@@ -106,7 +112,12 @@ public final class ClaimHistory implements Listener {
             if (blocks == null) continue;
             Map<String, Integer> counts = new TreeMap<>();
             for (String type : blocks.getKeys(false)) counts.merge(blockName(type), blocks.getInt(type), Integer::sum);
-            lines.add(day + " " + line(LocalDate.parse(day), counts));
+            if (counts.isEmpty()) continue;
+            try {
+                lines.add(day + " " + line(LocalDate.parse(day), counts));
+            } catch (DateTimeParseException e) {
+                // a line somebody edited by hand: leave it out, the rest of the page still shows
+            }
         }
         if (lines.isEmpty()) return null;
         lines.sort((a, b) -> b.compareTo(a));   // newest first; each still starts with its date, 2026-12-27
@@ -168,14 +179,22 @@ public final class ClaimHistory implements Listener {
     public void onRead(PlayerInteractEvent e) {
         Block b = e.getClickedBlock();
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK || b == null || b.getType() != Material.LECTERN
-                || e.useInteractedBlock() == Event.Result.DENY || !utils.isClaimBlock(b)) return;
+                || e.useInteractedBlock() == Event.Result.DENY) return;
         if (!(b.getState() instanceof Lectern lectern)) return;
         ItemStack book = lectern.getInventory().getItem(0);
         if (!isBook(book)) return;
 
+        // A claim can end while its book stays (a Master Book that's no longer a claim book): then the page goes
         ItemStack updated = book.clone();
-        updated.setItemMeta(apply(utils.getClaimID(b.getLocation()), (BookMeta) updated.getItemMeta()));
-        if (!updated.equals(book)) lectern.getInventory().setItem(0, updated);
+        BookMeta meta = (BookMeta) updated.getItemMeta();
+        updated.setItemMeta(utils.isClaimBlock(b) ? apply(utils.getClaimID(b.getLocation()), meta) : strip(meta));
+        if (updated.equals(book)) return;
+
+        // Through the snapshot: putting a book in the live lectern turns it back to the first page
+        int open = lectern.getPage();
+        lectern.getSnapshotInventory().setItem(0, updated);
+        lectern.setPage(Math.min(open, Math.max(0, ((BookMeta) updated.getItemMeta()).getPageCount() - 1)));
+        lectern.update(true, false);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

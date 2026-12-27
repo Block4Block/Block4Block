@@ -426,6 +426,7 @@ public class utils {
 
         claimData.set(claimID, null);
         plugin.cfg.saveClaimData();
+        plugin.history.clear(claimID);
 
         if (causedByPlayer)
             sendMessage.accept(ChatColor.RED + "You have removed this claim!");
