@@ -21,15 +21,15 @@ public class SpawnCommand implements CommandExecutor {
                 for (String line : spawn.info()) sender.sendMessage(line);
                 return true;
             case "next":
-                for (String line : spawn.next()) sender.sendMessage(line);
+                sender.sendMessage("Looking along the path...");
+                spawn.next(lines -> lines.forEach(sender::sendMessage));
                 return true;
             case "move":
-                if (spawn.moveNow()) {
-                    sender.sendMessage("Spawn moved.");
-                    for (String line : spawn.info()) sender.sendMessage(line);
-                } else {
-                    sender.sendMessage("No cell qualified; spawn stays where it is.");
-                }
+                sender.sendMessage("Looking along the path...");
+                spawn.moveNow(moved -> {
+                    sender.sendMessage(moved ? "Spawn moved." : "No cell qualified; spawn stays where it is.");
+                    if (moved) for (String line : spawn.info()) sender.sendMessage(line);
+                });
                 return true;
             case "pause":
                 spawn.setPaused(true);
