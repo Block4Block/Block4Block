@@ -183,7 +183,6 @@ public class Block4Block extends JavaPlugin {
         pluginManager.registerEvents(new PlayerJoin(this), this);
         pluginManager.registerEvents(new PlayerDeath(this), this);
         pluginManager.registerEvents(new ComplimentaryBed(this), this);
-        pluginManager.registerEvents(new DeathPlace(), this);
         pluginManager.registerEvents(claimVisual, this);
         pluginManager.registerEvents(new PlayerRespawn(), this);
         pluginManager.registerEvents(new ChunkLoad(), this);
