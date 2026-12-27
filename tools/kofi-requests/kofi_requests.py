@@ -114,10 +114,15 @@ def classify(cfg, item_code, item_name, message):
 def parse_message(message):
     """Pull the discord name and /support code out of the buyer's message; the rest is the text."""
     code = None
+    # As /support shows it, else as people retype it: lowercase, or a space or nothing for the dash. "b4b love" is a
+    # greeting and "B4BLOCK" the server, so a loose match counts only with a dash or a digit in it.
     m = re.search(r"\bB4B-[A-Z0-9]{4}\b", message or "")
+    if not m:
+        m = next((x for x in re.finditer(r"(?i)\bB4B *([-\u2010-\u2015_]?) *([A-Z0-9]{4})\b", message or "")
+                  if x.group(1) or re.search(r"\d", x.group(2))), None)
     if m:
-        code = m.group(0)
-        message = message.replace(code, "")
+        code = "B4B-" + m.group(0)[-4:].upper()
+        message = message.replace(m.group(0), "")
     discord = None
     m = re.search(r"(?im)^\s*discord\s*[:=-]\s*(.+)$", message or "")
     if m:
@@ -265,11 +270,23 @@ class Service:
                 db.execute("UPDATE grants SET status='applied', player=?, done_at=? WHERE id=?", (player, iso(), gid))
                 if row["email_hash"]:
                     db.execute("INSERT OR REPLACE INTO links(email_hash,code,player,at) VALUES(?,?,?,?)", (row["email_hash"], row["code"], player, iso()))
+            elif self._code_by_email(row):
+                # A typo in a renewal: this Ko-fi email already belongs to a player, so use that player's code.
+                code = self._code_by_email(row)
+                db.execute("UPDATE grants SET code=?, note=? WHERE id=?", (code, "code %s is unknown; matched by Ko-fi email" % row["code"], gid))
+                db.commit()
+                self.store.log("Grant %s: code %s unknown, matched by Ko-fi email" % (gid, row["code"]))
+                return True
             else:
                 db.execute("UPDATE grants SET status='unmatched', note=?, done_at=? WHERE id=?", (str(body.get("reason") or "unknown code")[:200], iso(), gid))
             db.commit()
             self.store.log("Grant %s: %s" % (gid, "applied to " + str(body.get("player")) if body.get("ok") else "unmatched"))
         return True
+
+    def _code_by_email(self, row):
+        """The code of the player this payment's Ko-fi email paid for before, unless that is the code just refused."""
+        link = self.store.db.execute("SELECT code FROM links WHERE email_hash=?", (row["email_hash"],)).fetchone() if row["email_hash"] else None
+        return link["code"] if link and link["code"] != row["code"] else None
 
     def resolve(self, gid, code):
         """The owner fixes an unmatched membership from the dashboard: give it the player's /support code."""

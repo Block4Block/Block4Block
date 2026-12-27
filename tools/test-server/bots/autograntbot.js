@@ -44,7 +44,7 @@ bot.once("spawn", async () => {
     check("colour is for supporters only", chat.some(m => /part of the Supporter membership/.test(m)));
 
     const email = name.toLowerCase() + "@example.com";
-    check("membership with the code is accepted", (await membership("T-" + name + "-1", "Love the server! " + code, email)) === "pending");
+    check("membership with the code, retyped in lowercase with a space, is accepted", (await membership("T-" + name + "-1", "Love the server! " + code.toLowerCase().replace("-", " "), email)) === "pending");
     check("the plugin grants it within a minute and thanks the player", await waitFor(() => chat.some(m => /Thank you for supporting/.test(m)), 75000));
     check("the server log names the grant", logHas(new RegExp("Supporter grant \\d+: " + name + " \\(" + code + "\\) \\+35 days")));
     bot.chat("/supporter color"); await sleep(1500);
@@ -65,6 +65,9 @@ bot.once("spawn", async () => {
     const ends = [...fs.readFileSync(process.env.B4B_LOG, "utf8").matchAll(new RegExp(name + ": prefix, until (\\S+?);", "g"))];
     const days = ends.length ? (Date.parse(ends[ends.length - 1][1]) - Date.now()) / 86400000 : -1;
     check("the renewal keeps the end at 35 days from now", days > 34.9 && days < 35.1, days.toFixed(2) + " days");
+    const thanks = chat.filter(m => /Thank you for supporting/.test(m)).length;
+    check("a renewal with a typo in the code is accepted", (await membership("T-" + name + "-4", "B4B-QQQQ", email)) === "pending");
+    check("and still reaches the player, by Ko-fi email", await waitFor(() => chat.filter(m => /Thank you for supporting/.test(m)).length > thanks, 140000));
     check("unknown code is accepted, then left for the owner", (await membership("T-" + name + "-3", "B4B-ZZZZ", "other@example.com")) === "pending");
     await sleep(70000);
     check("an unknown code grants nothing", !logHas(/\(B4B-ZZZZ\)/));

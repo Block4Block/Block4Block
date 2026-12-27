@@ -742,8 +742,7 @@ public class QuestManager implements Listener {
             if (directedCfg(id) == null || !isActive(p, id)) continue;
             // A questline waiting behind a newer one does not spawn anything: the player is not working on it now.
             // One on the second bar is on screen too (since SQ106 that's where a newcomer's surprise is).
-            String top = displayed(p);
-            if (!id.equals(top) && !id.equals(shownUnder(p, top))) continue;
+            if (!onScreen(p, id)) continue;
             Directed d = directed.computeIfAbsent(p.getUniqueId() + "|" + id, k -> new Directed());
             if (progress.getInt(path(p, id, "spawns"), 0) == 0) {
                 spawnDirected(p, id, false);   // the first one; tried again each pass until a hidden spot is found
@@ -783,8 +782,14 @@ public class QuestManager implements Listener {
             Directed d = directed.get(p.getUniqueId() + "|" + id);
             if (d == null || !d.diedToIt) continue;
             d.diedToIt = false;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && isActive(p, id) && id.equals(displayed(p))) spawnDirected(p, id, true); }, 60L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline() && isActive(p, id) && onScreen(p, id)) spawnDirected(p, id, true); }, 60L);
         }
+    }
+
+    /** On the top bar or the one under it. */
+    private boolean onScreen(Player p, String id) {
+        String top = displayed(p);
+        return id.equals(top) || id.equals(shownUnder(p, top));
     }
 
     /** Spawns one skeleton behind the player. Returns whether it did (limits and a missing safe spot say no). */

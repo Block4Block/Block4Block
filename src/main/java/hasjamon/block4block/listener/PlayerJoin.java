@@ -75,7 +75,7 @@ public class PlayerJoin implements Listener {
                 }
 
                 String xyz = claimsLost.getString(cID);
-                String worldName = utils.getWorldName(World.Environment.valueOf(claimID.split("\\|")[0]));
+                String worldName = utils.getWorldName(World.Environment.valueOf(cID.split("\\|")[0]));
                 if (!plugin.getConfig().getBoolean("hide-coords-globally") && utils.showCoordsInMsgs(p)) {
                     p.sendMessage(ChatColor.RED + "You have lost a claim! Location: " + xyz + " in " + worldName);
                 } else {
