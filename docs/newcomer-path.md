@@ -35,3 +35,24 @@ solid ground.
 ## Bot notes
 minecraft-data's 26.3 recipes point at the wrong item ids, and mineflayer's craft silently does nothing for some 3x3
 recipes, so the bot fills the crafting grid by hand. The crafting table is set by the server (it isn't a quest step).
+
+## 4.25: where step 1 lost the two newest players (27 December 2026)
+
+From the 27 December 04:00 backup (player files, `questprogress.yml`, the saved world), not the server's log:
+
+| | i_roboctopus, 18 December | timegame2, 21 December |
+|---|---|---|
+| Time played | 10 min, then 39 s an hour later | about 3.5 min, then 11 min |
+| Nearest sugar cane | about 210 blocks from where they stood | 43 blocks from their bed, 35 from where they left |
+| Cane picked up | none | none |
+| What they did | cut 3 birch logs, fell a lot, left on half a heart | looted a village (41 chests), harvested 56 wheat |
+
+The bar says "Collect sugar cane" and, after 5 minutes, only "near water". For the first player the water beside them had
+none. Why each one quit isn't recorded; that step 1 gave them no way to find it is.
+
+- `point_to: { block: SUGAR_CANE, radius: 256 }` on a step adds an arrow and a distance to the bar. It turns with the
+  player, reads only chunks that already exist, and never points at a plant on claimed land.
+- The "Kill a skeleton" surprise sends its skeleton again. Since 4.19 put surprises on the second bar, it never did
+  (timegame2: started, `spawns: 0`).
+
+Test: `tools/test-server/bots/pointerbot.js`, on a copy of the live world with a bot put where each player stood.
