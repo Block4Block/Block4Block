@@ -18,6 +18,11 @@ lost on death, one sleeper skips the night. Player numbers come from the live pl
 3. Ko-fi service: a code retyped as `b4b-7k2q`, `B4B 7K2Q` or `B4B7K2Q` counted as no code. A renewal with a mistyped
    code now goes to the player whose Ko-fi email paid before.
 
+## Counting refused versions (4.28)
+The server logs nothing when it turns away a player on another Minecraft version (tested with a newer and an older
+client). With PacketEvents, 4.28 counts them per day in `plugins/Block4Block/refused-versions.yml`: Minecraft's protocol
+number (26.3 is 777), tries, and how many different players. No names or addresses are saved.
+
 ## For the owner (Server queue)
 - SQ133 spawn near sugar cane, SQ134 the line after a death, SQ136 what broke in a claim while its members were away.
 - The free bed solves the first night, but nothing tells a player to use it.
