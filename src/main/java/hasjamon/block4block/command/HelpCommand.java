@@ -199,6 +199,13 @@ public class HelpCommand implements CommandExecutor, Listener {
         inv.setItem(32, createItem(Material.YELLOW_WOOL,
                 "§dSecret: §eSheep are colorful and so are blocks."
         ));
+        // The owner's words, SQ146 (28 December). It only informs: /support itself has the code and the link.
+        inv.setItem(35, createItem(Material.NETHER_STAR,
+                "§6Supporters",
+                "§7A Ko-fi membership gives a gold star in chat",
+                "§7and a colour for your name and claims.",
+                "§7Cosmetic only. Type /support."
+        ));
     }
 
     // Helper method for creating an item with a custom name and description
