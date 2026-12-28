@@ -66,11 +66,11 @@ bot.once("spawn", async () => {
     const days = ends.length ? (Date.parse(ends[ends.length - 1][1]) - Date.now()) / 86400000 : -1;
     check("the renewal keeps the end at 35 days from now", days > 34.9 && days < 35.1, days.toFixed(2) + " days");
     const thanks = chat.filter(m => /Thank you for supporting/.test(m)).length;
-    check("a renewal with a typo in the code is accepted", (await membership("T-" + name + "-4", "B4B-QQQQ", email)) === "pending");
-    check("and still reaches the player, by Ko-fi email", await waitFor(() => chat.filter(m => /Thank you for supporting/.test(m)).length > thanks, 140000));
+    // a full code nobody has may be a gift, so the owner decides (test_service.py says the same); it must not go to the payer
+    check("a renewal with a wrong full code is accepted", (await membership("T-" + name + "-4", "B4B-QQQQ", email)) === "pending");
     check("unknown code is accepted, then left for the owner", (await membership("T-" + name + "-3", "B4B-ZZZZ", "other@example.com")) === "pending");
     await sleep(70000);
-    check("an unknown code grants nothing", !logHas(/\(B4B-ZZZZ\)/));
+    check("an unknown code grants nothing", !logHas(/\(B4B-(ZZZZ|QQQQ)\)/) && chat.filter(m => /Thank you for supporting/.test(m)).length === thanks);
     check("the duplicate payment is ignored", (await membership("T-" + name + "-1", code, email)) === "duplicate");
   } catch (e) {
     check("finished without an error", false, e.message);

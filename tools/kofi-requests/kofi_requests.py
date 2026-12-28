@@ -8,6 +8,7 @@ signs and named animals to /api/plugin/complete. Nothing here runs in game.
 Run:  python3 kofi_requests.py /path/to/config.json
 """
 import base64
+import calendar
 import hashlib
 import hmac
 import http.server
@@ -91,6 +92,10 @@ class Store:
             id INTEGER PRIMARY KEY AUTOINCREMENT, txn TEXT UNIQUE, buyer TEXT, email_hash TEXT, code TEXT,
             days INTEGER, status TEXT, player TEXT, note TEXT, paid_at TEXT, done_at TEXT)"""
         )
+        # The plugin remembers the ids it has applied. A new database must not hand out an id an old one used: the plugin
+        # would take that payment for one it has done and give nothing. So ids start at the time, not at 1.
+        if not self.db.execute("SELECT 1 FROM sqlite_sequence WHERE name='grants'").fetchone():
+            self.db.execute("INSERT INTO sqlite_sequence(name,seq) VALUES('grants',?)", (int(time.time()),))
         self.db.execute("CREATE TABLE IF NOT EXISTS links(email_hash TEXT PRIMARY KEY, code TEXT, player TEXT, at TEXT)")
         self.db.execute("CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, what TEXT)")
         self.db.commit()
@@ -113,6 +118,7 @@ def classify(cfg, item_code, item_name, message):
 
 STRICT_CODE = re.compile(r"\bB4B-[A-Z0-9]{4}\b")
 LOOSE_CODE = re.compile(r"\b[Bb]4[Bb] {0,3}([-\u2010-\u2015_]?) {0,3}([A-Za-z0-9]{4})\b")
+BARE_CODE = re.compile(r"\bB4B {0,3}([A-HJ-NP-Z2-9]{4})\b", re.I | re.A)   # the plugin's codes have no 0/O or 1/I
 RETYPED = "retyped code"   # a pending grant's note when its code was only a loose match
 
 
@@ -124,6 +130,26 @@ def retyped_code(message):
     # "b4b - best server! code b4b-7k2q": digits and letters together look most like a code
     best = max(found, key=lambda m: bool(re.search("[0-9]", m.group(2)) and re.search("[A-Za-z]", m.group(2))), default=None)
     return "B4B-" + best.group(2).upper() if best else None
+
+
+def bare_code(message):
+    """A code typed with neither dash nor digit ("b4b wxyz"; three codes in ten have no digit). It may as well be a
+    word ("b4b team"), so it is only for a payer whose Ko-fi email isn't known yet; the plugin refuses a code nobody has."""
+    m = BARE_CODE.search(message or "")
+    return "B4B-" + m.group(1).upper() if m else None
+
+
+def month_after(d):
+    """The same day next month (the last day, when next month is shorter): when a Ko-fi membership renews."""
+    year, month = d.year + d.month // 12, d.month % 12 + 1
+    return d.replace(year=year, month=month, day=min(d.day, calendar.monthrange(year, month)[1]))
+
+
+def parse_time(s):
+    try:
+        return datetime.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
 
 
 def parse_message(message):
@@ -188,6 +214,7 @@ class Service:
             return 403, "bad token"
         ptype = payload.get("type")
         if ptype not in ("Commission", "Shop Order", "Donation", "Subscription"):
+            self.store.log("Ignored a Ko-fi payment of type %s from %s" % (str(ptype)[:40], payload.get("from_name")))
             return 200, "ignored"
         if ptype == "Subscription":
             return self.membership(payload)
@@ -250,16 +277,34 @@ class Service:
             if db.execute("SELECT 1 FROM grants WHERE txn=?", (txn,)).fetchone():
                 return 200, "duplicate"
             if not code and eh:
-                row = db.execute("SELECT code FROM links WHERE email_hash=?", (eh,)).fetchone()
-                code = row["code"] if row else None
+                code = self._renewed_code(eh, parse_time(payload.get("timestamp")) or now())
+            if not code:
+                code = retyped = bare_code(payload.get("message"))
             status = "pending" if code else "unmatched"
             db.execute("INSERT INTO grants(txn,buyer,email_hash,code,days,status,note,paid_at) VALUES(?,?,?,?,?,?,?,?)",
                        (txn, payload.get("from_name") or "Someone", eh, code, int(self.cfg["supporter_days"]), status,
                         RETYPED if retyped else None if code else "no B4B- code in the message and no earlier payment from this Ko-fi email",
                         payload.get("timestamp") or iso()))
             db.commit()
+            # The message is what the owner needs to find the player behind an unmatched payment. Never the email.
+            safe = {k: v for k, v in payload.items() if k not in ("email", "verification_token", "shipping")}
+            self.store.log("payload " + json.dumps(safe)[:2000])
             self.store.log("Membership %s from %s: %s" % (txn, payload.get("from_name"), status))
         return 200, status
+
+    def _renewed_code(self, eh, paid):
+        """Whose membership this payment renews, by Ko-fi email. One email can pay for two players: then it is the one
+        whose month is up, not simply the last one paid for."""
+        last = {}
+        for r in self.store.db.execute("SELECT code, paid_at FROM grants WHERE email_hash=? AND status='applied' ORDER BY id", (eh,)):
+            at = parse_time(r["paid_at"])
+            if at:
+                last[r["code"]] = max(at, last.get(r["code"], at))
+        off = {code: abs((paid - month_after(at)).total_seconds()) for code, at in last.items()}
+        if len(off) > 1 and min(off.values()) < 10 * 86400:
+            return min(off, key=off.get)
+        row = self.store.db.execute("SELECT code FROM links WHERE email_hash=?", (eh,)).fetchone()
+        return row["code"] if row else None
 
     def pending_grants(self):
         with self.store.lock:

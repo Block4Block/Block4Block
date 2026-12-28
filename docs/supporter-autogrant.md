@@ -20,6 +20,9 @@ colour the player picks.
   email. It stores only a hash of the email, keyed with the plugin secret.
 - A retyped code (`b4b-7k2q`, `B4B 7K2Q`) counts in a membership, not in shop orders: there, "B4B - Best" is the
   buyer's own text.
+- `b4b wxyz` (no dash, no digit) counts too, but only when the Ko-fi email isn't known yet and nobody's word is
+  mistaken for a code: the plugin refuses a code nobody has, and the payment goes to the owner.
+- One Ko-fi email can pay for two players: a renewal without a code goes to the one whose month is up.
 - A payment with no code, a mistyped code or an unknown code waits under "Supporters without a code" on the owner's
   dashboard. The player is told what to do in two places (SQ112): a line in /support, and the Ko-fi tier's thank-you
   message. Both say to send the code to HasJamOn on Ko-fi, and Ko-fi emails the owner for each new message. The owner types the player's code (from the player, who reads it with /support) and presses Grant; the
@@ -43,7 +46,16 @@ Note: Bukkit ignores the jar's defaults when code passes its own fallback (`getS
 `config.yml` (the live one only has `default.yml`) therefore got `""`. The auto-grant falls back to the jar's
 defaults explicitly.
 
+Grant ids: the plugin skips an id it has applied, so a new `requests.db` starts its ids at the current time and never
+repeats an old one (a payment on a recreated database used to be marked as done and give nothing).
+
+What Ko-fi doesn't send: its webhook reports payments only, never that a membership has ended (its help page "Does Ko-fi
+have an API or webhook?"). After a refund, the owner types `/b4bsupporter remove <player> all`; else the look runs to its end.
+
 ## Test
+`tools/test-server/bots/supporterpathbot.js` checks the faults found on 27 December (4.33): the colour ends with the
+star, payments on a new service database, one email for two players.
+
 `tools/test-server/bots/autograntbot.js` runs against the test copy, with the service running locally on the same
 secret. It sends fake Ko-fi payments and checks the following:
 - the code and the text;

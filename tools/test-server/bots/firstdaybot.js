@@ -103,7 +103,7 @@ const scenes = {
   async raid() {
     const [x, z] = (process.env.B4B_CLAIM || "72,-456").split(",").map(Number), owner = uniq("Own"), raider = uniq("Raid");
     const claim = async b => {
-      run(`gamemode creative ${b.username}`); run(`tp ${b.username} ${x} 160 ${z}`); await sleep(2500);
+      run(`gamemode creative ${b.username}`); run(`effect give ${b.username} slow_falling 20 0 true`); run(`tp ${b.username} ${x} 160 ${z}`); await sleep(2500);
       run(`fill ${x - 3} 158 ${z - 3} ${x + 3} 158 ${z + 3} stone`); run(`fill ${x - 3} 159 ${z - 3} ${x + 3} 162 ${z + 3} air`); await sleep(500);
       run(`tp ${b.username} ${x} 159 ${z}`); run(`setblock ${x + 2} 159 ${z} lectern`); run(`gamemode survival ${b.username}`); await sleep(1000);
       run(`give ${b.username} writable_book[writable_book_content={pages:["claim\\n${owner}"]}] 1`); await sleep(1500);

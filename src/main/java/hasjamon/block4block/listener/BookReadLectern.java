@@ -56,6 +56,7 @@ public class BookReadLectern implements Listener {
 
         BookMeta meta = (BookMeta) book.getItemMeta();
         if (meta == null) return;
+        meta = plugin.history.strip(meta);   // compare without the history page
 
         boolean bookNeedsUpdate = false;
 
@@ -118,7 +119,7 @@ public class BookReadLectern implements Listener {
                 members = Arrays.asList(utils.getMembers(claimID));
             }
 
-            book.setItemMeta(meta);
+            book.setItemMeta(isClaimBlock ? plugin.history.apply(claimID, meta) : meta);
 
             if (isClaimed && isClaimBlock && members != null) {
                 String membersString = String.join("\n", members); // Convert to String
